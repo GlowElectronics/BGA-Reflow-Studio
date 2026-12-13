@@ -7,7 +7,7 @@
 ![.NET](https://img.shields.io/badge/.NET-10%20(WPF)-512bd4)
 ![Price](https://img.shields.io/badge/price-free-1f8a4c)
 
-BGA Reflow Studio is a Windows desktop application for the **ACHI IR PRO SC**, **ACHI IR 6500** and other rework stations. It talks to the station's **Altec PC410** temperature controller over a serial link - sending profile parameters, starting and stopping cycles, and charting the board temperature against the planned curve as they run.
+BGA Reflow Studio is a Windows desktop application for the **ACHI IR PRO SC**, **ACHI IR 6500** and other rework stations. It talks to the station's **PC410** temperature controller over a serial link - sending profile parameters, starting and stopping cycles, and charting the board temperature against the planned curve as they run.
 
 ![BGA Reflow Studio - the main window](docs/screenshot.png)
 
@@ -26,7 +26,7 @@ BGA Reflow Studio is a Windows desktop application for the **ACHI IR PRO SC**, *
 
 ## Supported hardware
 
-- ACHI **IR PRO SC** and **IR 6500** rework stations, and other stations using the **Altec PC410** controller.
+- ACHI **IR PRO SC** and **IR 6500** rework stations, and other stations using the **PC410** controller.
 - A serial or USB-to-serial connection to the PC410 (default link: **9600 baud, 7 data bits, Even parity, 1 stop bit**).
 
 ## Download &amp; install

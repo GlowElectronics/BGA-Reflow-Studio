@@ -10,7 +10,7 @@ namespace BGAReflowStudio;
 public partial class App : Application
 {
     /// <summary>Displayed product version. Bump only on a requested release.</summary>
-    internal const string AppVersion = "1.0";
+    internal const string AppVersion = "1.1";
 
     private static Mutex? _singleInstance;
 
@@ -63,6 +63,7 @@ public partial class App : Application
         Window window = mode switch
         {
             "serialdialog" => new SerialSettingsWindow(Path.Combine(AppContext.BaseDirectory, "settings.ini")),
+            "preferences" => new PreferencesWindow(new MainWindow { SkipExitConfirm = true }, Path.Combine(AppContext.BaseDirectory, "settings.ini")),
             "about" => new AboutWindow(),
             "support" => new SupportWindow(),
             "rename" => new RenameWindow(3, "Xbox One"),

@@ -51,7 +51,6 @@ public partial class MainWindow : Window
     private ThermalProfile? _copiedSet;    // right-click Copy Set / Paste Set clipboard
     private string _copiedSetName = "";
     private readonly Pc410Controller _ctrl = new();
-    private readonly PidRegulator _pid = new();
 
     private int _profileIndex;
     private bool _loading;
@@ -62,7 +61,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<StepRow> _steps = new();
 
     // ---- live values ----
-    private int _topTemp, _bottomTemp, _setPoint, _segment, _alarm2, _ifRunning;
+    private int _topTemp, _setPoint, _segment, _alarm2, _ifRunning;
 
     // ---- run flags ----
     private bool _running, _hold, _compare;
@@ -71,6 +70,7 @@ public partial class MainWindow : Window
     // ---- counters ----
     private int _counter3, _counter4, _counter6, _counter7, _counter9, _counter11;
     private int _worktime; private bool _flagWorking, _criticalShown;
+    private bool _portLost;   // guards against a duplicate "connection lost" notice per disconnection
 
     // ---- alarm ----
     private bool _alm, _flagTimeAlarm; private int _timeAlarmCount; private SoundPlayer? _alarmPlayer;
@@ -99,10 +99,8 @@ public partial class MainWindow : Window
     // ---- chart ----
     private readonly List<double> _curveX = new(), _curveY = new();
     private readonly List<double> _t1X = new(), _t1Y = new();
-    private readonly List<double> _t2X = new(), _t2Y = new();
     private readonly List<double> _spX = new(), _spY = new();
     private readonly List<double> _segX = new(), _segY = new();
-    private int _bottomContinue;
 
     // ---- hot update selection ----
     private enum ParamKind { None, Ramp, Target, Dwell, Holdback }
@@ -113,7 +111,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _t1 = new() { Interval = TimeSpan.FromMilliseconds(1000) };
     private readonly DispatcherTimer _t2 = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private readonly DispatcherTimer _t3 = new() { Interval = TimeSpan.FromMilliseconds(120) };
-    private readonly DispatcherTimer _t4 = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private readonly DispatcherTimer _brave = new() { Interval = TimeSpan.FromSeconds(2) };
+    private string _braveRestore = "";
 
     public MainWindow()
     {
@@ -130,7 +129,7 @@ public partial class MainWindow : Window
         // During a multi-step transfer the completion message is shown when the whole run finishes.
         _ctrl.AckReceived += () => Ui(() => { _worktime = 0; if (!_transferring) StatusText.Text = "Transfer OK"; });
         _ctrl.NakReceived += () => Ui(() => { _worktime = 0; StatusText.Text = "Controller NAK"; });
-        _ctrl.PortError += ex => Ui(() => LogError(ex));
+        _ctrl.PortError += ex => Ui(() => HandlePortLost(ex));
 
         Loaded += OnLoaded;
         Closing += OnClosing;
@@ -138,7 +137,7 @@ public partial class MainWindow : Window
         _t1.Tick += Timer1_Tick;
         _t2.Tick += Timer2_Tick;
         _t3.Tick += Timer3_Tick;
-        _t4.Tick += Timer4_Tick;
+        _brave.Tick += (_, _) => { _brave.Stop(); if (ProcessState.Text == "That's Brave!") ProcessState.Text = _braveRestore; };
 
         var plot = Plot.Plot;
         plot.Axes.Bottom.Label.Text = "Time [s]";
@@ -171,14 +170,14 @@ public partial class MainWindow : Window
 
     private void WireDirtyTracking()
     {
-        foreach (var tb in new[] { HoldbackBox, CritBox, AlarmBox, TimeAlarmBox, AutoBoostBox, B40Box, B60Box, B80Box, B100Box })
+        foreach (var tb in new[] { HoldbackBox, CritBox, AlarmBox, TimeAlarmBox, B40Box, B60Box, B80Box, B100Box })
             tb.TextChanged += (_, _) => SetDirty();
         foreach (var cb in new[] { Chk40, Chk60, Chk80, Chk100 })
         {
             cb.Checked += (_, _) => SetDirty();
             cb.Unchecked += (_, _) => SetDirty();
         }
-        // Power-bottom changes during a run are driven by the controller/PID, not the user.
+        // Power-bottom changes during a run are driven by the threshold staging, not the user.
         PowerBottomBox.SelectionChanged += (_, _) => { if (!_running) SetDirty(); };
     }
 
@@ -223,7 +222,7 @@ public partial class MainWindow : Window
     private void WireSettingsPersistence()
     {
         MachineBox.SelectionChanged += (_, _) => { if (!_loading) IniFile.Write("General", "Machine", MachineBox.SelectedIndex.ToString(), _settingsIni); };
-        ControllerBox.SelectionChanged += (_, _) => { if (!_loading) IniFile.Write("General", "Controller", ControllerBox.SelectedIndex.ToString(), _settingsIni); };
+        ControllerBox.SelectionChanged += (_, _) => { if (!_loading) IniFile.Write("General", "Controller", ControllerBox.SelectedIndex.ToString(), _settingsIni); ApplyControllerKind(); };
         PortBox.SelectionChanged += (_, _) => { if (!_loading && PortBox.SelectedItem is string s && s.Length > 0) IniFile.Write("Serial", "Port", s, _settingsIni); };
     }
 
@@ -250,10 +249,10 @@ public partial class MainWindow : Window
         }
 
         LoadAlarmSound();
-        Show1.IsChecked = Bool(IniFile.Read("General", "ShowTemp1", _settingsIni, "True"));
-        // Off by default: Temp.2 (bottom sensor) is not wired on every machine and reads a huge value.
-        Show2.IsChecked = Bool(IniFile.Read("General", "ShowTemp2", _settingsIni, "False"));
+        Show1.IsChecked = Bool(IniFile.Read("General", "ShowTemp1", _settingsIni, "True"));   // board temperature trace (default on)
         SegBeep.IsChecked = Bool(IniFile.Read("General", "SegmentBeep", _settingsIni, "True"));
+        AutoConnectBox.IsChecked = Bool(IniFile.Read("General", "AutoConnect", _settingsIni, "False"));
+        SkipExitConfirm = !Bool(IniFile.Read("General", "ConfirmExit", _settingsIni, "True"));
 
         // Restore machine / controller selections (port is restored by RefreshPorts).
         _loading = true;
@@ -264,6 +263,7 @@ public partial class MainWindow : Window
 
         RefreshPorts();
         HeaterBox.SelectedIndex = 0;
+        ApplyControllerKind();   // after the HeaterBox default: a clone forces/locks "Top" and greys the bottom cards
 
         PopulateLibraryFiles();
         // Restore the last-used file if it still exists, else the first one.
@@ -277,6 +277,14 @@ public partial class MainWindow : Window
             if (i >= 0) sel = i;
         }
         if (names.Count > 0) LibraryFilesList.SelectedIndex = sel; // triggers LibraryFiles_SelectionChanged
+
+        // Auto-connect: open the saved COM port at startup when enabled and that port is present.
+        var cfgPort = IniFile.Read("Serial", "Port", _settingsIni, "");
+        if (AutoConnectBox.IsChecked == true && cfgPort.Length > 0 && PortBox.Items.Contains(cfgPort))
+        {
+            PortBox.SelectedItem = cfgPort;
+            OpenPort();
+        }
         _t1.Start();
     }
 
@@ -674,7 +682,6 @@ public partial class MainWindow : Window
             CritBox.Text = (p.CritDynamic ? p.CritOffset : p.CritTemp).ToString();
             AlarmBox.Text = (p.SoundAlarmDynamic ? p.AlarmOffset : p.SoundAlarm).ToString();
             TimeAlarmBox.Text = p.TimeAlarm.ToString();
-            AutoBoostBox.Text = p.AutoBottom.ToString();
             B40Box.Text = p.Bottom40.ToString();
             B60Box.Text = p.Bottom60.ToString();
             B80Box.Text = p.Bottom80.ToString();
@@ -707,7 +714,7 @@ public partial class MainWindow : Window
         p.CritTemp = _critStatic; p.CritOffset = _critOffset; p.CritDynamic = CritModeBox.SelectedIndex == 1;
         p.SoundAlarm = _alarmStatic; p.AlarmOffset = _alarmOffset; p.SoundAlarmDynamic = AlarmModeBox.SelectedIndex == 1;
         p.Bottom40 = Dec(B40Box.Text); p.Bottom60 = Dec(B60Box.Text); p.Bottom80 = Dec(B80Box.Text); p.Bottom100 = Dec(B100Box.Text);
-        p.TimeAlarm = Dec(TimeAlarmBox.Text); p.AutoBottom = Dec(AutoBoostBox.Text);
+        p.TimeAlarm = Dec(TimeAlarmBox.Text);   // p.AutoBottom retained in the profile file but no longer edited (Auto-PID removed)
         p.Check40 = Chk40.IsChecked == true; p.Check60 = Chk60.IsChecked == true;
         p.Check80 = Chk80.IsChecked == true; p.Check100 = Chk100.IsChecked == true;
         return p;
@@ -818,9 +825,6 @@ public partial class MainWindow : Window
         OpenPort();
     }
 
-    private void OpenPort_Click(object sender, RoutedEventArgs e) => OpenPort();
-    private void ClosePort_Click(object sender, RoutedEventArgs e) { _ctrl.Close(); AbortTransfer(); _t2.Stop(); SetBadge("COM CLOSED", false); ConnectButton.Content = "Connect"; }
-
     private void OpenPort()
     {
         try
@@ -837,6 +841,7 @@ public partial class MainWindow : Window
             _ctrl.LogPath = Bool(IniFile.Read("General", "SerialLog", _settingsIni, "True"))
                 ? Path.Combine(_appDir, "serial.log") : null;
             _ctrl.Open(port, baud, data, stop, dtr, rts);
+            _portLost = false;   // fresh connection — re-arm the unplug notice
             _t2.Start(); _worktime = 0;
             SetBadge("COM OPEN", true);
             ConnectButton.Content = "Disconnect";
@@ -846,10 +851,34 @@ public partial class MainWindow : Window
         catch (Exception ex) { LogError(ex); InfoDialog("Connection", "Could not open the port:\n" + ex.Message); }
     }
 
-    private void ConfigPort_Click(object sender, RoutedEventArgs e)
+    private void Preferences_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new SerialSettingsWindow(_settingsIni) { Owner = this };
+        var dlg = new PreferencesWindow(this, _settingsIni) { Owner = this };
         if (dlg.ShowDialog() == true) RefreshPorts();
+    }
+
+    // Auto-connect toggle (machine card + Preferences). Persists the choice; the saved
+    // port is opened at startup (see the constructor) when this is on.
+    private void AutoConnect_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        IniFile.Write("General", "AutoConnect", (AutoConnectBox.IsChecked == true).ToString(), _settingsIni);
+    }
+
+    // Called from Preferences. Exit confirmation maps onto the existing SkipExitConfirm flag
+    // (the unsaved-changes prompt in OnClosing is independent and always shown).
+    internal void SetConfirmExit(bool on)
+    {
+        SkipExitConfirm = !on;
+        IniFile.Write("General", "ConfirmExit", on.ToString(), _settingsIni);
+    }
+
+    // Called from Preferences. Toggles the diagnostic serial log live (takes effect for
+    // traffic from now on) and persists the choice.
+    internal void SetSerialLog(bool on)
+    {
+        IniFile.Write("General", "SerialLog", on.ToString(), _settingsIni);
+        _ctrl.LogPath = on ? Path.Combine(_appDir, "serial.log") : null;
     }
 
     // ---- Serial Terminal (live TX/RX view) --------------------------------------------
@@ -887,10 +916,9 @@ public partial class MainWindow : Window
             dlg.ShowDialog();
             if (dlg.Result != ConfirmResult.Primary) return;
         }
-        _topTemp = 0; _bottomTemp = 0;
+        _topTemp = 0;
         SetTransferButtons(false);
-        _t1X.Clear(); _t1Y.Clear(); _t2X.Clear(); _t2Y.Clear(); _spX.Clear(); _spY.Clear(); _segX.Clear(); _segY.Clear();
-        _pid.Reset();
+        _t1X.Clear(); _t1Y.Clear(); _spX.Clear(); _spY.Clear(); _segX.Clear(); _segY.Clear();
         _flagStart = true;
         ProcessState.Text = "Starting";
     }
@@ -930,6 +958,65 @@ public partial class MainWindow : Window
 
     private void Starts() { _ctrl.Start((Pc410Controller.HeaterMode)HeaterBox.SelectedIndex); _counter4 = 0; }
 
+    // Controller kind: index 0 = "Real PC410", 1 = "Clone PC410". Clone controllers don't honour the
+    // alarm-2 (OUT2) enable the bottom-heater scheme relies on, so there is nothing to drive — grey out
+    // the whole Bottom Heater panel and explain on hover that the bottom must be set on the REX-C100.
+    private const string CloneBottomHeaterTip =
+        "Clone PC410 controllers cannot drive the bottom heater over the serial link. " +
+        "Set the bottom-heater temperature manually on its REX-C100 controller.";
+
+    private void ApplyControllerKind()
+    {
+        if (BottomHeaterCard is null) return;
+        bool clone = ControllerBox.SelectedIndex == 1;
+
+        // Clone: the bottom-heater control panel is greyed and locked (clones can't drive the OUT2 enable).
+        // The opacity dim makes "greyed out" visible even on plain-text tiles (which don't grey on IsEnabled).
+        BottomHeaterCard.IsEnabled = !clone;
+        BottomHeaterCard.ToolTip = clone ? CloneBottomHeaterTip : null;
+        BottomHeaterCard.Opacity = clone ? 0.5 : 1.0;
+        // The bottom-power tile has nothing to show on a clone either: grey it and explain on hover.
+        BottomTempCard.ToolTip = clone ? CloneBottomHeaterTip : null;
+        BottomTempCard.IsEnabled = !clone;
+        BottomTempCard.Opacity = clone ? 0.5 : 1.0;
+
+        if (clone)
+        {
+            // A clone can only drive the top heater: force "Top" and lock the selector.
+            HeaterBox.SelectedIndex = 1;
+            HeaterBox.IsEnabled = false;
+        }
+        else
+        {
+            // Real PC410: default the heater mode back to "Together"; the user can change it.
+            HeaterBox.SelectedIndex = 0;
+            HeaterBox.IsEnabled = true;
+        }
+
+        ApplyTempCardStates();
+    }
+
+    // Grey + blank the board-temperature tile when its trace checkbox is off. The live-value write
+    // in the UI tick is gated on the same checkbox, so no stale data lingers.
+    private void ApplyTempCardStates()
+    {
+        if (BoardTempCard is null) return;
+
+        bool board = Show1.IsChecked == true;
+        BoardTempCard.IsEnabled = board;
+        BoardTempCard.Opacity = board ? 1.0 : 0.5;
+        if (!board) TopTemp.Text = "--";
+    }
+
+    // Easter egg: hiding the board-temperature trace (now the only temperature trace).
+    private void TriggerBrave()
+    {
+        if (ProcessState.Text != "That's Brave!") _braveRestore = ProcessState.Text;
+        ProcessState.Text = "That's Brave!";
+        _brave.Stop();
+        _brave.Start();
+    }
+
     private void Stops()
     {
         _ctrl.Stop();
@@ -937,7 +1024,8 @@ public partial class MainWindow : Window
         _running = false; _al2Stop = true;
         _cycleSeconds = 0; _sek = 0; _min = 0;
         PowerTopBar.Value = 0; PowerBottomBar.Value = 0;
-        PowerTopText.Text = "Power 0%"; PowerBottomText.Text = "Power 0%";
+        PowerTopText.Text = "Top Heater Power 0%"; PowerBottomText.Text = "Power 0%";
+        BottomStatusText.Text = "Idle"; BottomStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0x77, 0x83, 0x97));
         ProcessState.Text = "Idle";
     }
 
@@ -1190,16 +1278,15 @@ public partial class MainWindow : Window
             if (!_running && _ctrl.IsOpen && !_flagStop && !_flagStart && !_flagGoStart && !_flagHold)
             {
                 // Idle polling: keep the run-status/alarm checks (watchdog), and also refresh the
-                // top/bottom temperatures and set point so the tiles show live values before Start.
+                // board temperature and set point so the tiles show live values before Start.
+                // (No P2/bottom poll: the PC410 has no bottom sensor — see BottomPwmTick.)
                 _counter6++;
                 switch (_counter6)
                 {
                     case 3: _ctrl.PollTop(); break;
                     case 5: _ctrl.PollSetPoint(); break;
-                    case 7: _ctrl.PollBottom(); break;
                     case 10: _ctrl.PollAlarm2(); break;
                     case 13: _ctrl.PollTop(); break;
-                    case 16: _ctrl.PollBottom(); break;
                     case 20: _ctrl.PollRunStatus(); _counter6 = 0; break;
                 }
             }
@@ -1210,7 +1297,6 @@ public partial class MainWindow : Window
                 switch (_counter3)
                 {
                     case 2: _ctrl.PollTop(); break;
-                    case 4: _ctrl.PollBottom(); break;
                     case 6: _ctrl.PollPowerTop(); break;
                     case 8: _counter11++; if (_counter11 == 1) _ctrl.PollSegment(); else { _ctrl.PollSetPoint(); _counter11 = 0; } break;
                     case 10: _ctrl.PollRunStatus(); break;
@@ -1243,8 +1329,9 @@ public partial class MainWindow : Window
     private void BottomPwmTick()
     {
         if (HeaterBox.SelectedIndex != 0 && HeaterBox.SelectedIndex != 2) return;
-        // No bottom sensor (reads > 1000 °C / "No Data"): hold the bottom output off.
-        if (_bottomTemp > 1000) { PowerBottomBar.Value = 0; PowerBottomText.Text = "Power 0%"; _ctrl.AlarmStop(); return; }
+        // The bottom heater is regulated by its own REX-C100 (independent thermocouple + front-panel
+        // setpoint). The PC410's "P2" reading is display-only and is often unwired (reads > 1000 °C /
+        // "No Data"), so — like the original software — never gate the OUT2 enable on it.
         int idx = Math.Max(0, PowerBottomBox.SelectedIndex);
         int percent = (idx + 1) * 10;
         PowerBottomBar.Value = Math.Clamp(percent, 0, 100);
@@ -1254,27 +1341,6 @@ public partial class MainWindow : Window
         if (_counter4 == 1) _ctrl.AlarmStart();
         else if (_counter4 == idx + 2) _ctrl.AlarmStop();
         if (_counter4 == 11) _counter4 = 0;
-    }
-
-    // =================================================================================
-    //  Auto PID
-    // =================================================================================
-
-    private void Timer4_Tick(object? sender, EventArgs e)
-    {
-        if (!(_running && AutoCheck.IsChecked == true)) return;
-        float cv = _pid.Step(_setPoint, Dec(AutoBoostBox.Text), _bottomTemp, _topTemp, _bottomContinue);
-        int idx = PidRegulator.CvToPowerIndex(cv);
-        if (PowerBottomBox.SelectedIndex != idx) PowerBottomBox.SelectedIndex = idx;
-    }
-
-    private void Auto_Changed(object sender, RoutedEventArgs e)
-    {
-        bool auto = AutoCheck.IsChecked == true;
-        Chk40.IsEnabled = Chk60.IsEnabled = Chk80.IsEnabled = Chk100.IsEnabled = !auto;
-        B40Box.IsEnabled = B60Box.IsEnabled = B80Box.IsEnabled = B100Box.IsEnabled = !auto;
-        HeaterBox.IsEnabled = !auto;
-        if (auto) { HeaterBox.SelectedIndex = 0; _t4.Start(); } else _t4.Stop();
     }
 
     // =================================================================================
@@ -1313,21 +1379,19 @@ public partial class MainWindow : Window
             _cycleSeconds++; _sek++;
             if (_sek > 59) { _min++; _sek = 0; }
             if (Show1.IsChecked == true) { _t1X.Add(_cycleSeconds); _t1Y.Add(_topTemp); }
-            if (Show2.IsChecked == true) { _t2X.Add(_cycleSeconds); _t2Y.Add(_bottomTemp); }
             if (!(_cycleSeconds > 10 && _setPoint < 2)) { _spX.Add(_cycleSeconds); _spY.Add(_setPoint); }
         }
 
         CycleText.Text = $"Cycle {_min:00}:{_sek:00}";
         ElapsedText.Text = _running ? $"Running {_min:00}:{_sek:00}"
             : (_hadCycle ? $"Last cycle {_lastMin:00}:{_lastSek:00}" : "Ready for profile");
-        TopTemp.Text = $"{_topTemp} °C";
-        // A reading above 1000 °C means the bottom sensor isn't wired on this machine.
-        if (_bottomTemp > 1000)
-        {
-            BottomTemp.Text = "No Data";
-            PowerBottomBar.Value = 0; PowerBottomText.Text = "Power 0%";
-        }
-        else BottomTemp.Text = $"{_bottomTemp} °C";
+        // The board readout shows only when its trace checkbox is ticked; otherwise the tile reads
+        // "--" and is greyed by ApplyTempCardStates.
+        TopTemp.Text = Show1.IsChecked == true ? $"{_topTemp} °C" : "--";
+        bool bottomActive = _running && (HeaterBox.SelectedIndex == 0 || HeaterBox.SelectedIndex == 2);
+        if (!bottomActive) { PowerBottomBar.Value = 0; PowerBottomText.Text = "Power 0%"; }
+        BottomStatusText.Text = bottomActive ? "Heating" : "Idle";
+        BottomStatusText.Foreground = new SolidColorBrush(bottomActive ? Color.FromRgb(0x28, 0x64, 0xE8) : Color.FromRgb(0x77, 0x83, 0x97));
         // Moving set point (SV) / the active step's target temperature.
         SetPointText.Text = $"{_setPoint} °C / {StepTarget()} °C";
         // The controller numbers ramp + soak phases (2 per step), so map the phase back to a step 1..N.
@@ -1398,9 +1462,8 @@ public partial class MainWindow : Window
             case "Hb": RouteHoldback(dec); break;
 
             case "PV": OnProcessValue((int)Math.Round(dec)); break;
-            case "P2": _bottomTemp = (int)Math.Round(dec); break;
             case "OP":
-                PowerTopText.Text = $"Power {value.Trim()}%";
+                PowerTopText.Text = $"Top Heater Power {value.Trim()}%";
                 PowerTopBar.Value = Math.Clamp((int)Math.Round((double)Conversion.Val(value)), 0, 100);
                 break;
             case "SP": _setPoint = (int)Math.Round(dec); break;
@@ -1466,8 +1529,7 @@ public partial class MainWindow : Window
                 InfoDialog("Critical Temperature", $"Critical temperature reached — the process is being stopped.\n\n{t} °C");
             }
         }
-        if (AutoCheck.IsChecked == true) return;
-
+        // Threshold staging: step the bottom power up as the board temperature passes each °C breakpoint.
         if (t <= (int)Dec(B40Box.Text)) { if (Chk40.IsChecked == true) PowerBottomBox.SelectedIndex = 3; }
         else if (t <= (int)Dec(B60Box.Text)) { if (Chk60.IsChecked == true) PowerBottomBox.SelectedIndex = 5; }
         else if (t <= (int)Dec(B80Box.Text)) { if (Chk80.IsChecked == true) PowerBottomBox.SelectedIndex = 7; }
@@ -1520,7 +1582,6 @@ public partial class MainWindow : Window
     private void RebuildCurveFromUi()
     {
         var result = ReflowCurve.Build(UiToProfile());
-        _bottomContinue = result.BottomContinue;
         _curveX.Clear(); _curveY.Clear();
         foreach (var (x, y) in result.Points) { _curveX.Add(x); _curveY.Add(y); }
     }
@@ -1541,8 +1602,7 @@ public partial class MainWindow : Window
     {
         plot.Clear();
         if (_curveX.Count > 0) AddScatter(plot, _curveX, _curveY, ScottPlot.Colors.Red, "Set Temperature");
-        if (Show1.IsChecked == true && _t1X.Count > 0) AddScatter(plot, _t1X, _t1Y, ScottPlot.Colors.Green, "Temperature.1");
-        if (Show2.IsChecked == true && _t2X.Count > 0) AddScatter(plot, _t2X, _t2Y, ScottPlot.Colors.Blue, "Temperature.2");
+        if (Show1.IsChecked == true && _t1X.Count > 0) AddScatter(plot, _t1X, _t1Y, ScottPlot.Colors.Green, "Board Temperature");
         if (_spX.Count > 0) AddScatter(plot, _spX, _spY, ScottPlot.Colors.Orange, "Set Point");
         if (_segX.Count > 0) AddScatter(plot, _segX, _segY, ScottPlot.Color.FromHex("#6FB3E0"), "Current Segment");
         plot.Axes.AutoScale();
@@ -1748,8 +1808,10 @@ public partial class MainWindow : Window
     {
         if (!IsLoaded) return;
         IniFile.Write("General", "ShowTemp1", (Show1.IsChecked == true).ToString(), _settingsIni);
-        IniFile.Write("General", "ShowTemp2", (Show2.IsChecked == true).ToString(), _settingsIni);
+        ApplyTempCardStates();
         RedrawChart();
+        // Hiding the (only) temperature trace earns a brief nod.
+        if (Show1.IsChecked != true) TriggerBrave();
     }
 
     // "Load Profile" imports an external .ini into the \profiles library, then selects it.
@@ -1827,14 +1889,41 @@ public partial class MainWindow : Window
         // Cancel → do nothing
     }
 
+    // enabled == "ready to start" (not running): Start and Compare & Start follow it; Stop is the inverse.
     private void SetTransferButtons(bool enabled)
     {
         StartButton.IsEnabled = enabled;
+        CompareButton.IsEnabled = enabled;
+        StopButton.IsEnabled = !enabled;
     }
 
     private void LogError(Exception ex)
     {
         try { File.AppendAllText(Path.Combine(_appDir, "achi-reflow.log"), $"{DateTime.Now:u} {ex.Message}\r\n"); } catch { }
+    }
+
+    /// <summary>
+    /// The serial link failed outside a deliberate Disconnect — almost always the USB cable
+    /// (or its adapter) being pulled: the reader thread's blocking read throws, or a poll write
+    /// fails. Close the port, tear down the session like the comms watchdog does, and tell the
+    /// user once. The guard stops the read-thread and write-side errors both raising a dialog.
+    /// </summary>
+    private void HandlePortLost(Exception ex)
+    {
+        LogError(ex);
+        if (_portLost || !_ctrl.IsOpen) return;   // already handled, or the user closed it on purpose
+        _portLost = true;
+        try { _ctrl.Close(); } catch { }
+        AbortTransfer();
+        _t2.Stop();
+        _worktime = 0;
+        SetBadge("COM CLOSED", false);
+        ConnectButton.Content = "Connect";
+        ConnectionText.Text = "Not connected";
+        StatusText.Text = "Connection lost";
+        InfoDialog("Connection Lost",
+            "The serial connection was lost — the USB cable may have been unplugged.\n\n" +
+            "The COM port has been closed. Reconnect the cable, then press Connect to re-open it.");
     }
 
     // ---- helpers ----

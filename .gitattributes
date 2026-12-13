@@ -1,0 +1,9 @@
+# Keep binary assets byte-for-byte (never line-ending normalized)
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.wav  binary
+*.zip  binary

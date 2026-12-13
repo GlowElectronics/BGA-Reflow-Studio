@@ -11,7 +11,7 @@
     <AssemblyName>BGAReflowStudio</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>BGA Reflow Studio</Product>
     <Company>ACHI</Company>
     <Description>Reflow profiling and control for ACHI IR PRO SC and ACHI IR 6500 rework stations.</Description>

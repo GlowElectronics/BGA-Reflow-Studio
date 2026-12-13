@@ -123,6 +123,40 @@
         <Setter Property="Margin" Value="0,4"/>
       </Style>
 
+      <!-- Toggle switch: a CheckBox drawn as a sliding on/off switch (used in Preferences). -->
+      <Style x:Key="ToggleSwitch" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="CheckBox">
+              <StackPanel Orientation="Horizontal" Background="Transparent">
+                <Border x:Name="track" Width="42" Height="24" CornerRadius="12" Background="#CBD5E1" VerticalAlignment="Center">
+                  <Ellipse x:Name="thumb" Width="18" Height="18" Fill="White" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+                </Border>
+                <ContentPresenter x:Name="label" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                  <Setter TargetName="track" Property="Background" Value="{StaticResource Accent}"/>
+                  <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
+                  <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="track" Property="Opacity" Value="0.88"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                  <Setter TargetName="track" Property="Opacity" Value="0.5"/>
+                  <Setter TargetName="label" Property="Opacity" Value="0.5"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
       <!-- Menu: slim and flat -->
       <Style TargetType="Menu">
         <Setter Property="Background" Value="Transparent"/>

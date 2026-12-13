@@ -126,7 +126,22 @@ public sealed class Pc410Controller : IDisposable
         {
             if (!_port.IsOpen) return;
             if (Tracing) Log("TX " + Hex(buf, 0, count));
-            _port.Write(buf, 0, count);
+            try
+            {
+                _port.Write(buf, 0, count);
+            }
+            catch (TimeoutException)
+            {
+                // Transient write timeout — the link is still there; let the reader/watchdog decide.
+            }
+            catch (Exception ex)
+            {
+                // A write that throws IOException / UnauthorizedAccess / InvalidOperation means the
+                // device vanished (USB adapter unplugged). Stop the reader and report it once; the UI
+                // closes the port and notifies. Guarded by _reading so the reader thread, which will
+                // also throw as the port dies, doesn't raise a second PortError.
+                if (_reading) { _reading = false; Raise(() => PortError?.Invoke(ex)); }
+            }
         }
     }
 
@@ -232,7 +247,9 @@ public sealed class Pc410Controller : IDisposable
             }
             catch (Exception ex)
             {
-                if (_reading) Raise(() => PortError?.Invoke(ex));
+                // Device gone (USB unplugged) or port error. Clear _reading first so a concurrent
+                // write doesn't raise a second PortError, then report once and exit the loop.
+                if (_reading) { _reading = false; Raise(() => PortError?.Invoke(ex)); }
                 break;
             }
         }

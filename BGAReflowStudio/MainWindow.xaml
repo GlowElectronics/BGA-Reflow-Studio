@@ -18,12 +18,7 @@
           <MenuItem Header="Clean Database..." Click="CleanDb_Click"/>
         </MenuItem>
         <Separator/>
-        <MenuItem Header="Connection">
-          <MenuItem Header="Connect" Click="OpenPort_Click"/>
-          <MenuItem Header="Disconnect" Click="ClosePort_Click"/>
-          <Separator/>
-          <MenuItem Header="Settings" Click="ConfigPort_Click"/>
-        </MenuItem>
+        <MenuItem Header="Preferences..." Click="Preferences_Click"/>
         <MenuItem Header="Serial Terminal..." Click="SerialTerminal_Click"/>
         <Separator/>
         <MenuItem Header="E_xit" Click="Exit_Click"/>
@@ -32,6 +27,7 @@
         <MenuItem Header="Profile">
           <MenuItem Header="Load Profile..." Click="ImportProfile_Click"/>
           <MenuItem Header="Save Profile As..." Click="SaveProfileAs_Click"/>
+          <MenuItem Header="Export CSV..." Click="Export_Click"/>
         </MenuItem>
         <MenuItem Header="Rework Machines">
           <MenuItem Header="Add Machine..." Click="AddMachine_Click"/>
@@ -93,13 +89,16 @@
             </ComboBox>
             <TextBlock Text="CONTROLLER" Style="{StaticResource StatLabel}" VerticalAlignment="Center" Margin="18,0,8,0"/>
             <ComboBox x:Name="ControllerBox" Width="140" SelectedIndex="0">
-              <ComboBoxItem Content="Altec PC410"/>
+              <ComboBoxItem Content="Real PC410"/>
+              <ComboBoxItem Content="Clone PC410"/>
             </ComboBox>
             <TextBlock Text="PORT" Style="{StaticResource StatLabel}" VerticalAlignment="Center" Margin="18,0,8,0"/>
             <ComboBox x:Name="PortBox" Width="100"/>
             <Button Content="Refresh" Click="RefreshPorts_Click"/>
             <Button Content="Connect" Style="{StaticResource PrimaryButton}" Click="Connect_Click" x:Name="ConnectButton"/>
-            <Button Content="Settings" Click="ConfigPort_Click"/>
+            <CheckBox x:Name="AutoConnectBox" Style="{StaticResource ToggleSwitch}" Content="Auto-connect"
+                      VerticalAlignment="Center" Margin="14,0,0,0" ToolTip="Open the saved COM port automatically at startup"
+                      Checked="AutoConnect_Changed" Unchecked="AutoConnect_Changed"/>
             <TextBlock x:Name="ConnectionText" Text="Not connected" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0"/>
           </StackPanel>
         </DockPanel>
@@ -108,30 +107,30 @@
       <!-- Main content -->
       <Grid Grid.Row="1">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="2.0*"/>
+          <ColumnDefinition Width="1.8*"/>
           <ColumnDefinition Width="14"/>
           <ColumnDefinition Width="1.0*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-          <RowDefinition Height="Auto"/>
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
         <!-- Stat tiles -->
         <UniformGrid Grid.Row="0" Grid.ColumnSpan="3" Columns="4" Margin="0,0,0,12">
-          <Border Style="{StaticResource Card}" Margin="0,0,10,0">
+          <Border x:Name="BoardTempCard" Style="{StaticResource Card}" Margin="0,0,10,0">
             <StackPanel>
               <TextBlock Text="BOARD TEMPERATURE" Style="{StaticResource StatLabel}" TextWrapping="Wrap"/>
               <TextBlock x:Name="TopTemp" Text="-- °C" Style="{StaticResource StatValue}" Foreground="#1F8A4C"/>
-              <TextBlock x:Name="PowerTopText" Text="Power 0%" Style="{StaticResource Muted}" Margin="0,0,0,3"/>
+              <TextBlock x:Name="PowerTopText" Text="Top Heater Power 0%" Style="{StaticResource Muted}" Margin="0,0,0,3"/>
               <ProgressBar x:Name="PowerTopBar" Height="8" Maximum="100" Foreground="{StaticResource Success}"/>
             </StackPanel>
           </Border>
-          <Border Style="{StaticResource Card}" Margin="0,0,10,0">
+          <Border x:Name="BottomTempCard" Style="{StaticResource Card}" Margin="0,0,10,0"
+                  ToolTipService.ShowOnDisabled="True">
             <StackPanel>
-              <TextBlock Text="BOTTOM HEATER TEMPERATURE" Style="{StaticResource StatLabel}" TextWrapping="Wrap"/>
-              <TextBlock x:Name="BottomTemp" Text="-- °C" Style="{StaticResource StatValue}" Foreground="#2563CC"/>
+              <TextBlock Text="BOTTOM HEATER" Style="{StaticResource StatLabel}" TextWrapping="Wrap"/>
+              <TextBlock x:Name="BottomStatusText" Text="Idle" Style="{StaticResource StatValue}" Foreground="{StaticResource MutedBrush}"/>
               <TextBlock x:Name="PowerBottomText" Text="Power 0%" Style="{StaticResource Muted}" Margin="0,0,0,3"/>
               <ProgressBar x:Name="PowerBottomBar" Height="8" Maximum="100" Foreground="{StaticResource Accent}"/>
             </StackPanel>
@@ -152,48 +151,8 @@
           </Border>
         </UniformGrid>
 
-        <!-- Action bar (all controls moved out of the Thermal Profile card) -->
-        <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource Card}" Padding="10,8" Margin="0,0,0,12">
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto"/>
-              <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- left: run controls -->
-            <StackPanel Grid.Column="0" Orientation="Horizontal">
-              <Button x:Name="StartButton" Content="Start" Style="{StaticResource SuccessButton}" Click="Start_Click"/>
-              <Button x:Name="StopButton" Content="Stop" Style="{StaticResource DangerButton}" Click="Stop_Click"/>
-              <Button x:Name="HoldButton" Content="Hold" Click="Hold_Click"/>
-            </StackPanel>
-
-            <!-- centre: transfer progress + trace toggles -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <ProgressBar x:Name="TransferBar" Width="90" Height="14" Maximum="27" VerticalAlignment="Center"
-                           ToolTip="Transfer progress"/>
-              <CheckBox x:Name="Show1" Content="Temp.1" IsChecked="True" Margin="12,0,0,0" VerticalAlignment="Center" Checked="ShowSeries_Changed" Unchecked="ShowSeries_Changed"/>
-              <CheckBox x:Name="Show2" Content="Temp.2" IsChecked="False" Margin="8,0,0,0" VerticalAlignment="Center" Checked="ShowSeries_Changed" Unchecked="ShowSeries_Changed"/>
-              <CheckBox x:Name="SegBeep" Content="Segment Beep" IsChecked="True" Margin="8,0,0,0" VerticalAlignment="Center" Checked="SegBeep_Changed" Unchecked="SegBeep_Changed"/>
-            </StackPanel>
-
-            <!-- right: profile edit actions | controller transfers -->
-            <StackPanel Grid.Column="2" Orientation="Horizontal">
-              <Button Content="Export CSV" Click="Export_Click"/>
-              <Button Content="Hot Update" Click="HotUpdate_Click"/>
-              <Button x:Name="SaveButton" Content="Save" Style="{StaticResource SuccessButton}" Click="Save_Click"/>
-              <Border Width="1" Height="26" Background="{StaticResource Line}" Margin="10,2"/>
-              <Button Content="Download 1 Set" Click="SingleFrom_Click"/>
-              <Button Content="Download All" Click="AllFrom_Click"/>
-              <Button Content="Upload 1 Set" Click="SingleTo_Click"/>
-              <Button Content="Upload All" Click="AllTo_Click"/>
-              <Button Content="Compare &amp; Start" Style="{StaticResource PrimaryButton}" Click="Compare_Click"/>
-            </StackPanel>
-          </Grid>
-        </Border>
-
         <!-- Left: editor + chart -->
-        <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource Card}" Padding="18">
+        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Card}" Padding="18">
           <ScrollViewer VerticalScrollBarVisibility="Auto">
           <Grid>
             <Grid.RowDefinitions>
@@ -225,6 +184,7 @@
               </ComboBox>
               <TextBlock Text="HOLDBACK" Style="{StaticResource StatLabel}" VerticalAlignment="Center" Margin="20,0,8,0"/>
               <TextBox x:Name="HoldbackBox" Width="70" LostFocus="Holdback_Changed" ToolTip="Range 5-30"/>
+              <ProgressBar x:Name="TransferBar" Width="150" Height="14" Maximum="27" VerticalAlignment="Center" Margin="24,0,0,0" ToolTip="Transfer progress"/>
             </StackPanel>
 
             <!-- step grid (below the chart) -->
@@ -248,8 +208,42 @@
           </ScrollViewer>
         </Border>
 
-        <!-- Right: library, bottom heater, safety, power -->
-        <ScrollViewer Grid.Row="2" Grid.Column="2" VerticalScrollBarVisibility="Auto">
+        <!-- Right: controls (pinned on top) + library / safety / bottom heater (scrolling) -->
+        <Grid Grid.Row="1" Grid.Column="2">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+
+          <!-- Controls (moved here from the old full-width action bar) -->
+          <Border Grid.Row="0" Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,12">
+            <StackPanel>
+              <!-- run controls (Compare &amp; Start first); trace toggles now live in Preferences -->
+              <WrapPanel>
+                <Button x:Name="CompareButton" Content="Compare &amp; Start" Style="{StaticResource PrimaryButton}" Click="Compare_Click"/>
+                <Button x:Name="StartButton" Content="Start" Style="{StaticResource SuccessButton}" Click="Start_Click"/>
+                <Button x:Name="StopButton" Content="Stop" Style="{StaticResource DangerButton}" Click="Stop_Click" IsEnabled="False"/>
+                <Button x:Name="HoldButton" Content="Hold" Click="Hold_Click"/>
+              </WrapPanel>
+              <!-- profile edit + controller transfer actions (wrap to fit the column) -->
+              <WrapPanel Margin="0,8,0,0">
+                <Button Content="Hot Update" Click="HotUpdate_Click"/>
+                <Button x:Name="SaveButton" Content="Save" Style="{StaticResource SuccessButton}" Click="Save_Click"/>
+                <Button Content="Download 1 Set" Click="SingleFrom_Click"/>
+                <Button Content="Download All" Click="AllFrom_Click"/>
+                <Button Content="Upload 1 Set" Click="SingleTo_Click"/>
+                <Button Content="Upload All" Click="AllTo_Click"/>
+              </WrapPanel>
+              <!-- Trace toggles moved to Preferences; kept here (hidden) so existing chart/beep
+                   logic can still read their state. Preferences drives these on OK. -->
+              <StackPanel Visibility="Collapsed">
+                <CheckBox x:Name="Show1" Content="Board temp" IsChecked="True" Checked="ShowSeries_Changed" Unchecked="ShowSeries_Changed"/>
+                <CheckBox x:Name="SegBeep" Content="Segment Beep" IsChecked="True" Checked="SegBeep_Changed" Unchecked="SegBeep_Changed"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
           <StackPanel>
 
             <!-- Profile Library (files) and Available Profiles (slots) side by side -->
@@ -319,19 +313,14 @@
               </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+            <Border x:Name="BottomHeaterCard" Style="{StaticResource Card}" Margin="0,0,0,12"
+                    ToolTipService.ShowOnDisabled="True">
               <StackPanel>
                 <TextBlock Text="Bottom Heater" Style="{StaticResource SectionTitle}"/>
-                <Grid Margin="0,8,0,0">
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0">
-                    <TextBlock Text="Power bottom" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="PowerBottomBox" Width="110" HorizontalAlignment="Left"/>
-                  </StackPanel>
-                  <CheckBox Grid.Column="1" x:Name="AutoCheck" Content="Auto (PID)" VerticalAlignment="Bottom" Checked="Auto_Changed" Unchecked="Auto_Changed"/>
-                </Grid>
-                <TextBlock Text="Auto boost (set point +)" Style="{StaticResource FieldLabel}"/>
-                <TextBox x:Name="AutoBoostBox" Width="110" HorizontalAlignment="Left"/>
+                <TextBlock Text="Power bottom" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                <ComboBox x:Name="PowerBottomBox" Width="110" HorizontalAlignment="Left"/>
+                <TextBlock Text="Thresholds step the bottom power up as the board temperature rises past each °C value (tick the stages to use)."
+                           Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="11"/>
                 <Grid Margin="0,8,0,0">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                   <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
@@ -352,7 +341,8 @@
             </Border>
 
           </StackPanel>
-        </ScrollViewer>
+          </ScrollViewer>
+        </Grid>
       </Grid>
     </Grid>
   </DockPanel>

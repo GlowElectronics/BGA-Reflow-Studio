@@ -11,7 +11,7 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, PageBreak,
 
 OUT = os.environ.get("MANUAL_OUT", "BGA Reflow Studio - User Manual.pdf")
 ICON = os.environ.get("MANUAL_ICON", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "BGAReflowStudio", "icon.ico"))
-VERSION = "1.0"
+VERSION = "1.1"
 
 INK     = colors.HexColor("#172033")
 ACCENT  = colors.HexColor("#2864E8")
@@ -164,21 +164,21 @@ story.append(para(
 story.append(para("The main window at a glance", "H2"))
 story.append(table([
     ["Area", "What it shows / does"],
-    ["Connection bar", "Machine, Controller and Port selectors; Refresh / Connect / Settings; and the COM status and cycle-time indicators."],
-    ["Status tiles", "Live board temperature (external sensor), bottom heater temperature (internal sensor), Set Point (moving set point / active-step target °C), the current Segment (step / total) and Process State, with power bars. After a run, Process State shows the last cycle's duration."],
-    ["Action bar", "Start / Stop / Hold on the left; Transfer progress and the Temp.1 / Temp.2 chart toggles and Segment Beep in the centre; profile-edit and download/upload actions on the right. (Temp.2 is off by default; Segment Beep is on.)"],
+    ["Connection bar", "Machine, Controller and Port selectors; Refresh / Connect / Settings; an Auto-connect toggle; and the COM status and cycle-time indicators."],
+    ["Status tiles", "Live board temperature, bottom-heater power (the OUT2 duty), Set Point (moving set point / active-step target °C), the current Segment (step / total) and Process State. After a run, Process State shows the last cycle's duration."],
+    ["Control panel", "Run controls (Compare &amp; Start, Start, Stop, Hold) and the profile-edit and download/upload actions (Hot Update, Save, Download / Upload). The transfer-progress bar sits beside Holdback in the Thermal Profile card; display and beep options live in File &gt; Preferences."],
     ["Thermal Profile", "The editable 8-step recipe table, Profile / Heaters / Holdback selectors, and the planned-profile chart."],
     ["Profile Library", "The profile files (.ini) found in the \\profiles folder."],
     ["Available Profile Sets", "The ten profile slots inside the selected file."],
-    ["Bottom heater", "Manual power, thresholds and the Auto (PID) option."],
+    ["Bottom heater", "Manual power and temperature-staged thresholds for the bottom (lower) heater."],
     ["Safety / Alarm", "Critical-temperature and sound-alarm limits (each Static or Dynamic) and alarm auto-silence."],
     ["Activity bar", "A status line at the bottom reporting the latest action."],
 ], [38*mm, 125*mm]))
 
 story.append(Spacer(1, 6))
-story.append(para("The main application window during a live cycle:", "Body"))
+story.append(para("The main application window:", "Body"))
 story.append(png_image("app_overview.png", 166))
-story.append(para("BGA Reflow Studio — the main window while running a profile", "Caption"))
+story.append(para("BGA Reflow Studio — the main window", "Caption"))
 
 # ---------------- 3. Connecting ----------------
 story.append(PageBreak())
@@ -198,8 +198,8 @@ story.append(para(
     "built-in ACHI machines cannot be removed).", "Body"))
 story.append(para("Serial settings", "H3"))
 story.append(para(
-    "Click <b>Settings</b> (or <b>File > Connection > Settings</b>) to set the port parameters. "
-    "The PC410 defaults are:", "Body"))
+    "Click <b>Settings</b> (or <b>File &gt; Preferences…</b>) to open <b>Preferences</b> and set the "
+    "port parameters in the <b>Connection</b> section. The PC410 defaults are:", "Body"))
 story.append(table([
     ["Parameter", "Default"],
     ["Baud rate", "9600"],
@@ -213,13 +213,28 @@ story.append(para(
     "If the port cannot be opened you will be told the machine may not be connected — check the cable, "
     "the adapter and the port settings, then re-open the port.", "Note"))
 
+story.append(para("Preferences", "H3"))
+story.append(para(
+    "<b>Settings</b> (or <b>File &gt; Preferences…</b>) opens the <b>Preferences</b> window, which "
+    "collects every option in one place. Each on/off option is a slide switch:", "Body"))
+story.append(table([
+    ["Section", "Option", "What it does"],
+    ["Connection", "Port / Baud / Data / Parity / Stop", "The serial-port parameters (see above)."],
+    ["Connection", "Auto-connect on startup", "Opens the saved COM port automatically when the app launches (also toggled from the connection bar)."],
+    ["Display", "Show board temperature trace", "Plots the live board temperature on the chart."],
+    ["Display", "Segment beep", "Sounds a short beep as the profile advances to each new segment."],
+    ["Behaviour", "Confirm before exiting", "Asks before closing the app. (The unsaved-profile prompt always appears regardless.)"],
+    ["Behaviour", "Log serial traffic to file", "Records all TX/RX bytes to serial.log next to the app — no need to open the Serial Terminal."],
+], [26*mm, 55*mm, 82*mm]))
+story.append(Spacer(1, 3))
+
 story.append(para("Matching the adapter and the application", "H3"))
 story.append(para(
     "The port parameters in the application must match both the Windows driver for your USB-to-serial "
     "adapter <b>and</b> the communication settings on the PC410 controller itself. To check the driver, "
     "open <b>Device Manager &gt; Ports (COM &amp; LPT)</b>, right-click the adapter (for example "
     "<i>USB-SERIAL CH340</i>), and choose <b>Properties &gt; Port Settings</b>. Set the same values there "
-    "as in the application&rsquo;s <b>Settings</b> dialog. The two dialogs below show a matching "
+    "as in the application&rsquo;s <b>Preferences &gt; Connection</b> section. The two dialogs below show a matching "
     "<b>9600 / 7 / Even / 1</b> configuration:", "Body"))
 _imgs = Table([[png_image("com_driver.png", 60), png_image("com_app.png", 57)]],
               colWidths=[85*mm, 85*mm])
@@ -229,7 +244,7 @@ _imgs.setStyle(TableStyle([("VALIGN", (0,0), (-1,-1), "TOP"),
                            ("BOTTOMPADDING", (0,0), (-1,-1), 0)]))
 story.append(_imgs)
 _caps = Table([[para("Windows driver — Device Manager (Port Settings)", "Caption"),
-                para("BGA Reflow Studio — Settings (Com Port Configuration)", "Caption")]],
+                para("BGA Reflow Studio — Preferences (Connection)", "Caption")]],
               colWidths=[85*mm, 85*mm])
 _caps.setStyle(TableStyle([("VALIGN", (0,0), (-1,-1), "TOP")]))
 story.append(_caps)
@@ -276,10 +291,10 @@ story.append(para(
     "board's present temperature, the controller can mis-step through the segments at the start of the cycle.", "Note"))
 story.append(para(
     "The <b>planned-profile chart</b> below the table previews the time/temperature curve calculated "
-    "from your targets, ramp rates and dwell times. During a cycle, live traces for Temperature.1 and "
-    "Temperature.2 are drawn on the same chart (toggle them with the Temp.1 / Temp.2 check boxes in the "
-    "action bar). Use <b>Pop out</b> (top-right of the Thermal Profile card) to open the chart in a "
-    "separate window that keeps updating live alongside the embedded one.", "Body"))
+    "from your targets, ramp rates and dwell times. During a cycle, the live board-temperature trace is "
+    "drawn on the same chart (toggle it in <b>File &gt; Preferences &gt; Display</b>). Use "
+    "<b>Pop out</b> (top-right of the Thermal Profile card) to open the chart in a separate window that "
+    "keeps updating live alongside the embedded one.", "Body"))
 story.append(Spacer(1, 4))
 story.append(png_image("live_chart.png", 166))
 story.append(para("The pop-out live chart during a cycle: planned curve (red), the controller set point (orange steps), "
@@ -316,42 +331,46 @@ story.append(para(
     "The bottom (lower) heater pre-heats the board from underneath. Bringing the whole board up to a "
     "soak temperature reduces thermal shock and warping, and lets the top heater reach reflow without "
     "over-driving one spot. The <b>Bottom Heater</b> card controls how much bottom power is applied and "
-    "how it is scheduled — manually in stages, or automatically with a PID loop.", "Body"))
+    "how it is scheduled as the board warms.", "Body"))
+
+story.append(para("How the bottom heater is driven", "H3"))
+story.append(para(
+    "The PC410 does not regulate the bottom temperature. It only switches the bottom heater <b>on and off</b> "
+    "through its <b>OUT2 (Alarm-2) relay</b>; the actual bottom temperature is held by a <b>separate REX-C100 "
+    "controller</b> with its own thermocouple and front-panel set point. The application therefore sets the "
+    "bottom-heater <b>power (duty)</b> — how much of the time OUT2 is enabled — while you set the bottom "
+    "temperature ceiling on the REX-C100. The PC410 has a single measuring input (the board thermocouple) and "
+    "cannot report a bottom temperature, so there is no bottom-temperature tile.", "Body"))
+story.append(para(
+    "For OUT2 to respond, the PC410 must be configured with <b>op2 = Alo2</b> and <b>alo2 = Hi.AL</b>. See "
+    "<b>Appendix B — PC410 Controller Setup</b> (and the separate <i>PC410 Controller Setup</i> cheat sheet "
+    "under <b>Help &gt; Manuals</b>).", "Note"))
 
 story.append(para("Heater modes", "H2"))
 story.append(para(
     "The <b>Heaters</b> selector (in the Thermal Profile card) chooses which heaters run during a cycle:", "Body"))
 story.append(table([
     ["Mode", "Behaviour"],
-    ["Together", "Both heaters run. The top heater follows the profile; the bottom heater follows the manual stages or the PID loop below."],
+    ["Together", "Both heaters run. The top heater follows the profile; the bottom heater follows the manual power / stages below."],
     ["Top", "Only the top heater runs the profile; the bottom heater is not driven."],
-    ["Bottom", "Only the bottom heater is driven (manual power / PID); the top profile is not started."],
+    ["Bottom", "Only the bottom heater is driven (manual power / stages); the top profile is not started."],
 ], [30*mm, 133*mm]))
 story.append(para(
-    "Bottom-heater control (manual stages and Auto PID) is active in <b>Together</b> and <b>Bottom</b> modes.", "Note"))
+    "Bottom-heater control (manual power and stages) is active in <b>Together</b> and <b>Bottom</b> modes.", "Note"))
 
 story.append(para("Manual power", "H2"))
 story.append(para(
     "<b>Power bottom</b> sets the bottom-heater power level from 10% to 100%. The selected percentage is "
-    "delivered to the bottom output as a proportional on/off duty cycle across each control cycle "
-    "(for example 60% means the output is on roughly six-tenths of the time); 100% keeps it continuously on. "
-    "The live <b>Power Bottom</b> bar and the <b>Bottom Heater Temperature</b> tile show the current output "
-    "and temperature. The <b>Board Temperature</b> tile reads the external board-temperature "
-    "sensor (Temp.1); the <b>Bottom Heater Temperature</b> tile reads the station's internal sensor (Temp.2).", "Body"))
-
-story.append(para("When the bottom sensor isn't fitted", "H3"))
-story.append(para(
-    "Not every machine has the bottom (internal) sensor wired. When it isn't, the reading is "
-    "meaningless — usually well over 1000&nbsp;°C — so the <b>Bottom Heater Temperature</b> tile shows "
-    "<b>No Data</b> and the bottom power is held at <b>0%</b> (the bottom output is not driven). For this "
-    "reason the <b>Temp.2</b> chart trace is <b>off by default</b>; tick <b>Temp.2</b> in the action bar "
-    "only on machines where the bottom sensor is fitted.", "Body"))
+    "delivered to the bottom output (OUT2) as a proportional on/off duty cycle (for example 60% means the "
+    "enable relay is on roughly six-tenths of the time); 100% keeps it continuously on. The live "
+    "<b>Bottom Heater Power</b> tile and bar show the current duty. The actual bottom temperature is held by "
+    "the REX-C100 (see above), not set here.", "Body"))
 
 story.append(para("Temperature-staged power", "H3"))
 story.append(para(
     "Instead of a single fixed level, you can have the bottom power step up automatically as the board warms. "
     "Four stages — <b>40%, 60%, 80% and 100%</b> — each have a temperature <b>threshold</b> (0–500&nbsp;°C) and "
-    "an enable check box. As the measured temperature rises through the bands you define, the enabled stage "
+    "an enable check box. As the <b>board temperature</b> rises through the bands you define, the enabled stage "
     "for that band sets the bottom power:", "Body"))
 story.append(table([
     ["Band (measured temperature)", "Bottom power", "Applied when"],
@@ -363,24 +382,13 @@ story.append(table([
 story.append(bullets([
     "Set the four thresholds in <b>ascending</b> order (for example 30, 70, 120, 160&nbsp;°C).",
     "A stage whose box is <b>unticked</b> is skipped, so you can shape the bottom-heat curve to your board.",
-    "Staging is a manual-mode feature; it is disabled while Auto (PID) is on.",
-]))
-
-story.append(para("Auto (PID) mode", "H2"))
-story.append(para(
-    "Tick <b>Auto (PID)</b> to let the software regulate the bottom heater automatically instead of using "
-    "fixed stages. A PID controller (gains Kp&nbsp;0.85, Ki&nbsp;4.67, Kd&nbsp;0.15) drives the bottom power "
-    "to hold the <b>bottom temperature (Temp.2)</b> at the controller <b>set point</b> plus the "
-    "<b>Auto boost</b> offset, adjusting continuously as the process runs.", "Body"))
-story.append(bullets([
-    "<b>Auto boost (set point +)</b> raises the bottom-heater target a set number of degrees above the "
-    "controller set point — increase it for more bottom heat / faster bottom warm-up.",
-    "While Auto is on, the manual threshold fields and check boxes are disabled and the heater mode is forced "
-    "to <b>Together</b>.",
+    "The stages follow the <b>board</b> temperature (the PC410's measured input), which is why staging works "
+    "even though the PC410 cannot read the bottom temperature.",
 ]))
 story.append(para(
-    "Bottom heating adds energy to the board — keep the thresholds, boost and limits within your board's and "
-    "station's ratings. The critical-temperature auto-stop (Section&nbsp;6) still applies to the top temperature.", "Note"))
+    "Bottom heating adds energy to the board — keep the thresholds and the REX-C100 ceiling within your board's "
+    "and station's ratings. The critical-temperature auto-stop (Section&nbsp;6) still applies to the board "
+    "temperature.", "Note"))
 
 # ---------------- 6. Running a cycle ----------------
 story.append(para("6. Running a Cycle", "H1"))
@@ -404,11 +412,11 @@ story.append(para(
     "profile sets stored on the machine.", "Note"))
 story.append(Spacer(1, 4))
 story.append(para(
-    "While running, the status tiles show the live Top (Temp.1) and Bottom (Temp.2) temperatures, the "
-    "Set Point and current segment, the process state and the top/bottom power bars. The cycle timer "
+    "While running, the status tiles show the live board temperature, the bottom-heater power (OUT2 duty), the "
+    "Set Point and current segment, the process state and the power bars. The cycle timer "
     "appears in the connection bar, and when the cycle ends the Process State tile reports the last "
-    "cycle's duration (for example <i>Last cycle 08:02</i>). Tick <b>Segment Beep</b> (in the action bar) "
-    "to play a short beep each time the profile advances to the next step.", "Body"))
+    "cycle's duration (for example <i>Last cycle 08:02</i>). Enable <b>Segment beep</b> (in <b>File &gt; "
+    "Preferences &gt; Display</b>) to play a short beep each time the profile advances to the next step.", "Body"))
 
 story.append(para("What controls the cycle", "H2"))
 story.append(para(
@@ -419,10 +427,10 @@ story.append(para(
     "Set Point tile.", "Body"))
 story.append(para("During a cycle the software supervises and monitors:", "Body"))
 story.append(bullets([
-    "<b>Monitors</b> — polls and displays the top/bottom temperatures, power, set point, segment and run status, and plots the live traces against the planned curve.",
+    "<b>Monitors</b> — polls and displays the board temperature, power, set point, segment and run status, and plots the live board-temperature trace against the planned curve.",
     "<b>Commands</b> — Start, Stop and Hold, plus Hot Update to push a single edited value to the controller live.",
     "<b>Safety</b> — the critical-temperature auto-stop, the sound alarm, and the automatic stop when the controller reports the profile has finished.",
-    "<b>Controls the bottom heater</b> — the bottom heater is <b>not</b> part of the controller's stored profile; the software drives it in real time (manual staged power or the Auto PID loop).",
+    "<b>Controls the bottom heater</b> — the bottom heater is <b>not</b> part of the controller's stored profile; the software drives its OUT2 enable in real time (manual power / temperature-staged duty).",
 ]))
 story.append(para(
     "Because <b>Start</b> runs whatever is already stored in the controller's slot, editing the recipe on "
@@ -458,8 +466,7 @@ story.append(PageBreak())
 story.append(para("7. Menu Reference", "H1"))
 story.append(table([
     ["Menu", "Item", "Description"],
-    ["File", "Connection > Connect / Disconnect", "Open or close the serial port."],
-    ["File", "Connection > Settings", "Edit the serial port parameters."],
+    ["File", "Preferences…", "Serial port, auto-connect, display toggles, exit confirmation and serial logging. (Connect / Disconnect is on the connection bar.)"],
     ["File", "Serial Terminal…", "Open a live view of the TX/RX serial traffic between the app and the controller (hex)."],
     ["File", "Local Database > Export Local Database…", "Save your custom profile-set names to a file (not a profile export)."],
     ["File", "Local Database > Import Local Database…", "Load custom profile-set names from a file, replacing the current ones (not a profile import)."],
@@ -481,7 +488,7 @@ story.append(para("8. Data &amp; Files", "H1"))
 story.append(table([
     ["Location", "Contents"],
     ["\\profiles\\*.ini (beside the app)", "Your profile files — each holds ten profiles. These appear in the Profile Library."],
-    ["settings.ini (beside the app)", "Serial port and settings, machine/controller choice, custom machines, chart visibility and the active profile file."],
+    ["settings.ini (beside the app)", "Serial port and settings, machine/controller choice, custom machines, Preferences (auto-connect, display toggles, exit confirmation, serial logging) and the active profile file."],
     ["\\manuals (beside the app)", "PDF manuals, listed under Help > Manuals."],
     ["alarm.wav (beside the app)", "The sound played for the temperature alarm."],
     ["serial.log (beside the app)", "A serial traffic log (TX/RX, rewritten each connection) for diagnosing communication problems."],
@@ -501,8 +508,9 @@ story.append(table([
     ["Port will not open", "Another program may be using it; check the port name and that the adapter is connected."],
     ["&ldquo;Communication error / machine not connected&rdquo;", "Verify cable, adapter and serial settings (9600 / 7 / Even / 1) — they must match the controller — then re-open the port."],
     ["Connects but no temperature / data", "Almost always a baud-rate mismatch: set the same baud on the adapter driver, the app and the controller (default 9600). Open File > Serial Terminal to watch the live traffic — TX lines but no RX means the controller isn't replying."],
-    ["Bottom heater shows &ldquo;No Data&rdquo;", "The bottom thermocouple isn't fitted/wired; its reading is ignored and bottom power held at 0. Normal on machines without a bottom sensor."],
+    ["Bottom heater won't switch on", "Check the PC410 has <b>op2 = Alo2</b> and <b>alo2 = Hi.AL</b> (Appendix B), select <b>Real PC410</b>, and set the bottom temperature on the REX-C100. On a clone unit select <b>Clone PC410</b>."],
     ["Edits don't take effect on the machine", "Start runs the controller's stored slot. Upload your edits with Upload 1 Set / Upload All, or use Compare &amp; Start."],
+    ["&ldquo;Profile Complete&rdquo; appears before the profile finishes", "The app ends the cycle when the controller's set point (SV) returns to 0 after having risen — i.e. the controller stopped its own program. This usually means the slot that actually ran did not hold your full recipe: use <b>Compare &amp; Start</b> (not just Start) so the recipe is uploaded first, and check the program stored on the controller."],
     ["Values look wrong after Compare", "Use Compare &amp; Start and choose to upload the PC values to the controller."],
     ["Custom names disappeared", "They are removed by File > Local Database > Clean Database; re-enter them, or restore from an exported local database."],
 ], [70*mm, 93*mm]))
@@ -514,6 +522,39 @@ story.append(para(
     "polling scheme). Parameter values are formatted to match the controller exactly. Because the link "
     "commands real heater hardware, do not modify cabling or port settings while a cycle is running, and "
     "always verify behaviour against your equipment documentation.", "Body"))
+
+story.append(PageBreak())
+story.append(para("Appendix B — PC410 Controller Setup", "H1"))
+story.append(para(
+    "The bottom heater is enabled through the PC410's <b>OUT2 (Alarm-2) relay</b>, while the bottom "
+    "temperature is regulated by a <b>separate REX-C100 controller</b> (its own thermocouple and front-panel "
+    "set point). For the application's bottom-heater enable to work, the PC410's front-panel settings below "
+    "must be correct. A standalone one-page <i>PC410 Controller Setup</i> cheat sheet is also installed under "
+    "<b>Help &gt; Manuals</b>.", "Body"))
+story.append(para("The setting that matters most", "H3"))
+story.append(para(
+    "<b>alo2 = Hi.AL</b> (Alarm-2 type = full-scale high alarm). The application enables the bottom heater by "
+    "writing the Alarm-2 set value; for OUT2 to follow it, Alarm&nbsp;2 must be a process-vs-setpoint alarm. If "
+    "<b>alo2</b> is left at the common factory value <b>Pout</b> (&ldquo;alarm on program halt&rdquo;), the set "
+    "value is ignored and OUT2 never responds — the bottom heater stays off.", "Note"))
+story.append(para("Verified front-panel settings", "H3"))
+story.append(table([
+    ["Menu", "Value", "Meaning"],
+    ["op1", "tp", "Output 1 (top heater) = time-proportioned"],
+    ["op2", "Alo2", "Output 2 = Alarm-2 relay (bottom-heater enable / OUT2)"],
+    ["alo2", "Hi.AL", "Alarm 2 type = full-scale high alarm — REQUIRED"],
+    ["ctrl", "prog", "Programmer/controller mode (runs profiles)"],
+    ["Sn", "CAtc", "Input type = K-type thermocouple"],
+    ["C F", "C", "Units = Celsius"],
+    ["Act", "reu", "Control action = reverse (heating)"],
+    ["baud / Addr", "9600 / 01", "9600 baud, station address 1 (app select string 0011)"],
+    ["Loc", "0", "Re-lock the config after setup"],
+], [26*mm, 24*mm, 113*mm]))
+story.append(para(
+    "Serial port: <b>9600 / 7 / Even / 1</b>, flow control None — matching the adapter driver and the "
+    "application's <b>Settings</b>. Set the bottom-heater temperature ceiling on the REX-C100, not the PC410. "
+    "Clone PC410 units often lack the Alarm-2 option and cannot drive the bottom heater over serial — select "
+    "<b>Clone PC410</b> in the application and set the bottom heater manually on the REX-C100.", "Note"))
 
 story.append(Spacer(1, 10))
 story.append(hr())

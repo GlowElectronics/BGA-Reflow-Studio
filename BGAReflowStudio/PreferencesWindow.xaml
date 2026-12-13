@@ -1,0 +1,83 @@
+<Window x:Class="BGAReflowStudio.PreferencesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Preferences" Width="720" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{StaticResource Canvas}" Icon="/icon.ico">
+  <Grid Margin="18">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="16"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- Left column: Connection -->
+    <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Card}" VerticalAlignment="Stretch">
+      <StackPanel>
+        <TextBlock Text="Connection" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="Port name" VerticalAlignment="Center" Margin="0,6" FontWeight="SemiBold"/>
+          <ComboBox  Grid.Row="0" Grid.Column="1" x:Name="PortBox" Margin="10,6"/>
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="Baud rate" VerticalAlignment="Center" Margin="0,6" FontWeight="SemiBold"/>
+          <ComboBox  Grid.Row="1" Grid.Column="1" x:Name="BaudBox" Margin="10,6"/>
+          <TextBlock Grid.Row="2" Grid.Column="0" Text="Data bits" VerticalAlignment="Center" Margin="0,6" FontWeight="SemiBold"/>
+          <ComboBox  Grid.Row="2" Grid.Column="1" x:Name="DataBox" Margin="10,6"/>
+          <TextBlock Grid.Row="3" Grid.Column="0" Text="Parity" VerticalAlignment="Center" Margin="0,6" FontWeight="SemiBold"/>
+          <ComboBox  Grid.Row="3" Grid.Column="1" x:Name="ParityBox" Margin="10,6"/>
+          <TextBlock Grid.Row="4" Grid.Column="0" Text="Stop bits" VerticalAlignment="Center" Margin="0,6" FontWeight="SemiBold"/>
+          <ComboBox  Grid.Row="4" Grid.Column="1" x:Name="StopBox" Margin="10,6"/>
+        </Grid>
+        <StackPanel Margin="0,12,0,0">
+          <CheckBox Style="{StaticResource ToggleSwitch}" x:Name="AutoConnectToggle" Content="Auto-connect on startup"/>
+          <TextBlock Text="Open the saved COM port automatically when the app launches." Style="{StaticResource Muted}" Margin="52,2,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Right column: Display + Behaviour stacked -->
+    <StackPanel Grid.Row="0" Grid.Column="2">
+      <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+        <StackPanel>
+          <TextBlock Text="Display" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+          <StackPanel Margin="0,4,0,0">
+            <CheckBox Style="{StaticResource ToggleSwitch}" x:Name="BoardTempToggle" Content="Show board temperature trace"/>
+            <TextBlock Text="Plot the live board temperature on the chart." Style="{StaticResource Muted}" Margin="52,2,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel Margin="0,10,0,0">
+            <CheckBox Style="{StaticResource ToggleSwitch}" x:Name="SegBeepToggle" Content="Segment beep"/>
+            <TextBlock Text="Sound a short beep as the profile advances to each new segment." Style="{StaticResource Muted}" Margin="52,2,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="Behaviour" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+          <StackPanel Margin="0,4,0,0">
+            <CheckBox Style="{StaticResource ToggleSwitch}" x:Name="ConfirmExitToggle" Content="Confirm before exiting"/>
+            <TextBlock Text="Ask for confirmation when closing the app. Unsaved-profile prompts always appear." Style="{StaticResource Muted}" Margin="52,2,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel Margin="0,10,0,0">
+            <CheckBox Style="{StaticResource ToggleSwitch}" x:Name="SerialLogToggle" Content="Log serial traffic to file"/>
+            <TextBlock Text="Record all TX/RX bytes to serial.log next to the app — no need to open the Serial Terminal." Style="{StaticResource Muted}" Margin="52,2,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <!-- Buttons -->
+    <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+      <Button Content="OK" Style="{StaticResource PrimaryButton}" Width="84" Click="Ok_Click"/>
+      <Button Content="Cancel" Width="84" Click="Cancel_Click"/>
+    </StackPanel>
+  </Grid>
+</Window>

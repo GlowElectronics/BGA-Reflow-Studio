@@ -53,7 +53,7 @@ dotnet run
 | `Models/ThermalProfile.cs` | Profile model + INI load/save |
 | `Models/IniFile.cs` | Managed INI reader/writer |
 | `Models/ReflowCurve.cs` | Reference reflow-curve builder |
-| `Models/PidRegulator.cs` | Auto-mode bottom-heater PID |
 | `App.xaml` / `App.xaml.cs` | WPF entry point + flat modern theme (styles, palette) |
 | `MainWindow.xaml` / `.xaml.cs` | Main window UI + control logic (timers, transfers) |
-| `SerialSettingsWindow.xaml` / `.xaml.cs` | Serial-port configuration dialog |
+| `PreferencesWindow.xaml` / `.xaml.cs` | Preferences dialog — COM port, auto-connect, display toggles, exit confirmation, serial logging (opened by the Settings button and File ▸ Preferences) |
+| `SerialSettingsWindow.xaml` / `.xaml.cs` | Legacy serial-port dialog (superseded by Preferences; retained for the self-test harness) |

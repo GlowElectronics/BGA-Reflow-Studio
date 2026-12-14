@@ -139,7 +139,7 @@
             <StackPanel>
               <TextBlock Text="SET POINT (Set Point / Step Target)" Style="{StaticResource StatLabel}" TextWrapping="Wrap"/>
               <TextBlock x:Name="SetPointText" Text="-- °C" Style="{StaticResource StatValue}" Foreground="#D97706"/>
-              <TextBlock x:Name="SegmentText" Text="Segment --" Style="{StaticResource Muted}"/>
+              <TextBlock x:Name="SegmentText" Text="Segment -- (Max 8)" Style="{StaticResource Muted}"/>
             </StackPanel>
           </Border>
           <Border Style="{StaticResource Card}">
@@ -184,6 +184,7 @@
               </ComboBox>
               <TextBlock Text="HOLDBACK" Style="{StaticResource StatLabel}" VerticalAlignment="Center" Margin="20,0,8,0"/>
               <TextBox x:Name="HoldbackBox" Width="70" LostFocus="Holdback_Changed" ToolTip="Range 5-30"/>
+              <TextBlock Text="°C" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{StaticResource MutedBrush}"/>
               <ProgressBar x:Name="TransferBar" Width="150" Height="14" Maximum="27" VerticalAlignment="Center" Margin="24,0,0,0" ToolTip="Transfer progress"/>
             </StackPanel>
 
@@ -297,14 +298,16 @@
               <StackPanel>
                 <TextBlock Text="Safety / Alarm" Style="{StaticResource SectionTitle}"/>
                 <Grid Margin="0,8,0,0">
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="80"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                   <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
                   <TextBlock Grid.Row="0" Grid.Column="0" Text="Critical temp (auto-stop)" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                   <ComboBox  Grid.Row="0" Grid.Column="1" x:Name="CritModeBox" Margin="0,3,8,3" SelectionChanged="CritMode_Changed"/>
                   <TextBox   Grid.Row="0" Grid.Column="2" x:Name="CritBox" Margin="0,3"/>
+                  <TextBlock Grid.Row="0" Grid.Column="3" Text="°C" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{StaticResource MutedBrush}"/>
                   <TextBlock Grid.Row="1" Grid.Column="0" Text="Sound alarm temp" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                   <ComboBox  Grid.Row="1" Grid.Column="1" x:Name="AlarmModeBox" Margin="0,3,8,3" SelectionChanged="AlarmMode_Changed"/>
                   <TextBox   Grid.Row="1" Grid.Column="2" x:Name="AlarmBox" Margin="0,3"/>
+                  <TextBlock Grid.Row="1" Grid.Column="3" Text="°C" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{StaticResource MutedBrush}"/>
                   <TextBlock Grid.Row="2" Grid.Column="0" Text="Alarm auto-silence (ticks)" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                   <TextBox   Grid.Row="2" Grid.Column="2" x:Name="TimeAlarmBox" Margin="0,3"/>
                 </Grid>
@@ -316,26 +319,35 @@
             <Border x:Name="BottomHeaterCard" Style="{StaticResource Card}" Margin="0,0,0,12"
                     ToolTipService.ShowOnDisabled="True">
               <StackPanel>
-                <TextBlock Text="Bottom Heater" Style="{StaticResource SectionTitle}"/>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Cheat sheet 📄" Padding="10,4" VerticalAlignment="Top"
+                          Click="CheatSheet_Click"
+                          ToolTip="Open the PC410 Controller Setup cheat sheet — bottom-heater wiring and the op2 / alo2 settings"/>
+                  <TextBlock Text="Bottom Heater" Style="{StaticResource SectionTitle}"/>
+                </DockPanel>
                 <TextBlock Text="Power bottom" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
                 <ComboBox x:Name="PowerBottomBox" Width="110" HorizontalAlignment="Left"/>
                 <TextBlock Text="Thresholds step the bottom power up as the board temperature rises past each °C value (tick the stages to use)."
                            Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="11"/>
                 <Grid Margin="0,8,0,0">
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                   <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
                   <TextBlock Grid.Row="0" Grid.Column="0" Text="Threshold 40%" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                   <TextBox   Grid.Row="0" Grid.Column="1" x:Name="B40Box" Margin="0,2"/>
-                  <CheckBox  Grid.Row="0" Grid.Column="2" x:Name="Chk40" Content="40%" Margin="8,0,0,0"/>
+                  <TextBlock Grid.Row="0" Grid.Column="2" Text="°C" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                  <CheckBox  Grid.Row="0" Grid.Column="3" x:Name="Chk40" Content="40%" Margin="8,0,0,0"/>
                   <TextBlock Grid.Row="1" Grid.Column="0" Text="Threshold 60%" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                   <TextBox   Grid.Row="1" Grid.Column="1" x:Name="B60Box" Margin="0,2"/>
-                  <CheckBox  Grid.Row="1" Grid.Column="2" x:Name="Chk60" Content="60%" Margin="8,0,0,0"/>
+                  <TextBlock Grid.Row="1" Grid.Column="2" Text="°C" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                  <CheckBox  Grid.Row="1" Grid.Column="3" x:Name="Chk60" Content="60%" Margin="8,0,0,0"/>
                   <TextBlock Grid.Row="2" Grid.Column="0" Text="Threshold 80%" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                   <TextBox   Grid.Row="2" Grid.Column="1" x:Name="B80Box" Margin="0,2"/>
-                  <CheckBox  Grid.Row="2" Grid.Column="2" x:Name="Chk80" Content="80%" Margin="8,0,0,0"/>
+                  <TextBlock Grid.Row="2" Grid.Column="2" Text="°C" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                  <CheckBox  Grid.Row="2" Grid.Column="3" x:Name="Chk80" Content="80%" Margin="8,0,0,0"/>
                   <TextBlock Grid.Row="3" Grid.Column="0" Text="Threshold 100%" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
                   <TextBox   Grid.Row="3" Grid.Column="1" x:Name="B100Box" Margin="0,2"/>
-                  <CheckBox  Grid.Row="3" Grid.Column="2" x:Name="Chk100" Content="100%" Margin="8,0,0,0"/>
+                  <TextBlock Grid.Row="3" Grid.Column="2" Text="°C" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                  <CheckBox  Grid.Row="3" Grid.Column="3" x:Name="Chk100" Content="100%" Margin="8,0,0,0"/>
                 </Grid>
               </StackPanel>
             </Border>

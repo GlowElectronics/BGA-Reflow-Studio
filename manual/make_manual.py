@@ -11,7 +11,7 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, PageBreak,
 
 OUT = os.environ.get("MANUAL_OUT", "BGA Reflow Studio - User Manual.pdf")
 ICON = os.environ.get("MANUAL_ICON", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "BGAReflowStudio", "icon.ico"))
-VERSION = "1.1"
+VERSION = "1.2"
 
 INK     = colors.HexColor("#172033")
 ACCENT  = colors.HexColor("#2864E8")
@@ -343,8 +343,8 @@ story.append(para(
     "cannot report a bottom temperature, so there is no bottom-temperature tile.", "Body"))
 story.append(para(
     "For OUT2 to respond, the PC410 must be configured with <b>op2 = Alo2</b> and <b>alo2 = Hi.AL</b>. See "
-    "<b>Appendix B — PC410 Controller Setup</b> (and the separate <i>PC410 Controller Setup</i> cheat sheet "
-    "under <b>Help &gt; Manuals</b>).", "Note"))
+    "<b>Appendix B — PC410 Controller Setup</b>, or click <b>Cheat sheet</b> on the Bottom Heater card to open "
+    "the one-page <i>PC410 Controller Setup</i> reference in the built-in viewer (also under <b>Help &gt; Manuals</b>).", "Note"))
 
 story.append(para("Heater modes", "H2"))
 story.append(para(
@@ -477,7 +477,7 @@ story.append(table([
     ["Edit", "Rework Machines > Add Machine…", "Add a custom machine name to the Machine list (saved for next time)."],
     ["Edit", "Rework Machines > Remove Machine…", "Remove a custom machine. The two built-in ACHI machines cannot be removed."],
     ["Edit", "Screenshot…", "Save a PNG image of the window."],
-    ["Help", "Manuals", "Open this user manual (and any other PDFs in the \\manuals folder), or Open Folder."],
+    ["Help", "Manuals", "Open this user manual (and any other PDFs in the \\manuals folder) in the built-in PDF viewer — no external PDF app required — or Open Folder."],
     ["Help", "Support", "Support the project — this software is free; you can buy the author a coffee on Ko-fi."],
     ["Help", "About", "Version, copyright and the Glow Electronics link."],
 ], [20*mm, 60*mm, 83*mm]))
@@ -529,8 +529,8 @@ story.append(para(
     "The bottom heater is enabled through the PC410's <b>OUT2 (Alarm-2) relay</b>, while the bottom "
     "temperature is regulated by a <b>separate REX-C100 controller</b> (its own thermocouple and front-panel "
     "set point). For the application's bottom-heater enable to work, the PC410's front-panel settings below "
-    "must be correct. A standalone one-page <i>PC410 Controller Setup</i> cheat sheet is also installed under "
-    "<b>Help &gt; Manuals</b>.", "Body"))
+    "must be correct. A standalone one-page <i>PC410 Controller Setup</i> cheat sheet is also installed — open it "
+    "with the <b>Cheat sheet</b> button on the Bottom Heater card, or under <b>Help &gt; Manuals</b>.", "Body"))
 story.append(para("The setting that matters most", "H3"))
 story.append(para(
     "<b>alo2 = Hi.AL</b> (Alarm-2 type = full-scale high alarm). The application enables the bottom heater by "

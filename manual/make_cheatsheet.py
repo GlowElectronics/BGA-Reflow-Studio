@@ -15,7 +15,7 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, PageBreak,
 
 OUT = os.environ.get("CHEAT_OUT", "BGA Reflow Studio - PC410 Controller Setup.pdf")
 ICON = os.environ.get("MANUAL_ICON", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "BGAReflowStudio", "icon.ico"))
-VERSION = "1.1"
+VERSION = "1.2"
 
 INK     = colors.HexColor("#172033")
 ACCENT  = colors.HexColor("#2864E8")
@@ -146,16 +146,29 @@ story.append(callout([
 # ---------------- front-panel vs app start ----------------
 story.append(para("Front-panel Start vs. app Start", "H2"))
 story.append(para(
-    "Pressing <b>Start</b> only runs the stored <b>top-heater</b> profile — whether from the controller's "
-    "front panel <b>or</b> from the application. The bottom heater is <b>not part of the profile</b>: OUT2 "
-    "closes only when the Alarm-2 set value is driven to its &ldquo;on&rdquo; value.", "Body"))
-story.append(bullets([
-    "<b>From the application</b> — it duty-cycles the bottom power by writing the Alarm-2 set value on and off "
-    "(<font name='Courier'>A2=001</font> / <font name='Courier'>A2=500</font>), so the bottom heater follows the Power-bottom % you set.",
-    "<b>From the PC410's own Start button</b> — the program runs the top heater, but nothing drives Alarm-2, so "
-    "<b>OUT2 stays open and the bottom heater never switches on</b>. To pre-heat from below on a standalone run, "
-    "drive it yourself (give the REX-C100 a set point and make the Alarm-2 value active), or just run the cycle from the application.",
-]))
+    "<b>Start</b> only runs the stored <b>top-heater</b> profile — from the controller's front panel <b>or</b> from "
+    "the application. The bottom heater is <b>not part of the profile</b>: OUT2 closes only when the Alarm-2 set value "
+    "is driven on. The <b>application</b> does that (writing <font name='Courier'>A2=001</font>/<font name='Courier'>500</font>) "
+    "and switches it off at the end; a <b>front-panel Start does not</b>, so under <b>Hi.AL</b> the bottom heater won&rsquo;t "
+    "come on standalone — switch to the standalone settings below.", "Body"))
+
+# ---------------- standalone vs app switch box ----------------
+story.append(para("Switching between standalone and app control", "H2"))
+story.append(table([
+    ["Standalone — bottom heater off at program end", "Back to app control"],
+    ["Unlock: <font name='Courier'>Loc = 808</font>", "Unlock: <font name='Courier'>Loc = 808</font>"],
+    ["<b>alo2: Hi.AL → Pout</b> (OUT2 follows the program, not PV). Leave <b>op2 = Alo2</b>.",
+     "<b>alo2: Pout → Hi.AL</b> (so the app can switch OUT2). Leave <b>op2 = Alo2</b>."],
+    ["<b>Mark the program end</b> after your last real step (step-count / END marker) so the blank 0/0 steps aren’t run.",
+     "No step change — the app re-uploads all 8 steps on the next upload."],
+    ["<b>End action = RESET</b> (outputs off at end) — not Hold / Continue / Repeat.",
+     "The app stops the cycle itself (commands OUT2 off at the end)."],
+    ["Re-lock: <font name='Courier'>Loc = 0</font>. Set the bottom-soak temp on the <b>REX-C100</b>.",
+     "Re-lock: <font name='Courier'>Loc = 0</font>."],
+], [82*mm, 81*mm]))
+story.append(para(
+    "Only <b>alo2</b> flips (Pout ↔ Hi.AL); <b>op2</b> stays <b>Alo2</b> in both modes. Test standalone with the "
+    "heaters cool before a real run.", "Note"))
 
 # ---------------- verified menu ----------------
 story.append(para("Verified PC410 menu", "H2"))

@@ -71,6 +71,8 @@ public partial class MainWindow : Window
     private int _counter3, _counter4, _counter6, _counter7, _counter9, _counter11;
     private int _worktime; private bool _flagWorking, _criticalShown;
     private bool _portLost;   // guards against a duplicate "connection lost" notice per disconnection
+    private bool _linkUp;     // we hold an active connection the user expects to stay up (teardown intent,
+                              // independent of SerialPort.IsOpen, which can flip to false on its own on unplug)
 
     // ---- alarm ----
     private bool _alm, _flagTimeAlarm; private int _timeAlarmCount; private SoundPlayer? _alarmPlayer;
@@ -81,6 +83,7 @@ public partial class MainWindow : Window
     private bool _flagCompare; private int _errorCounter; private string _nameError = "";
     private int _xferStep, _xferProfile, _post;
     private bool _transferring;   // a multi-step Download / Upload / Compare is in progress
+    private string _xferVerb = "Transferring";   // "Uploading"/"Downloading"/"Comparing" — for the activity bar
     private string? _awaiting;    // read-poll reply we're waiting for (null = not gated) — paces polls to replies
     private int _awaitTicks, _awaitRetries;
     private bool _flaFinishRead;  // terminal read step: save once the last reply (Hb) is in
@@ -91,7 +94,7 @@ public partial class MainWindow : Window
     private int _cycleSeconds, _sek, _min;
     private int _lastMin, _lastSek; private bool _hadCycle;   // last completed/stopped cycle duration
     private int _lastBeepStep;                                 // last segment/step we beeped for
-    private int _zeroSpSeconds;                                // seconds the Set Point (SV) has read 0 °C while running
+    private int _spZeroReads;                                  // consecutive SP (SV) replies reading 0 °C while running
     private bool _sawNonZeroSp;                                // Set Point has been > 0 at least once this run
     // Safety/Alarm: each threshold keeps both a static value and a dynamic offset so switching mode preserves both.
     private decimal _critStatic = 230, _critOffset = 15, _alarmStatic = 225, _alarmOffset = 10;
@@ -765,14 +768,19 @@ public partial class MainWindow : Window
         return (int)Math.Round(_curveY[idx]);
     }
 
-    /// <summary>Number of active steps in the set (up to the end sentinel) — the total segment count.</summary>
+    /// <summary>
+    /// Number of active steps in the set: the position of the last step that actually carries data.
+    /// Trailing unused rows are blank (0/0/0) — not necessarily the -0.01 end sentinel — so a plain
+    /// sentinel scan would count them. Count up to the last row with a non-zero ramp, target or dwell.
+    /// </summary>
     private int ActiveStepCount()
     {
         int n = 0;
-        foreach (var s in _steps)
+        for (int i = 0; i < _steps.Count; i++)
         {
+            var s = _steps[i];
             if (s.Ramp == ThermalProfile.EndSentinel) break;
-            n++;
+            if (s.Ramp != 0m || s.Target != 0m || s.Dwell != 0m) n = i + 1;   // last non-empty row wins
         }
         return n;
     }
@@ -821,7 +829,7 @@ public partial class MainWindow : Window
 
     private void Connect_Click(object sender, RoutedEventArgs e)
     {
-        if (_ctrl.IsOpen) { _ctrl.Close(); AbortTransfer(); _t2.Stop(); SetBadge("COM CLOSED", false); ConnectButton.Content = "Connect"; ConnectionText.Text = "Not connected"; return; }
+        if (_ctrl.IsOpen) { _linkUp = false; _ctrl.Close(); AbortTransfer(); _t2.Stop(); SetBadge("COM CLOSED", false); ConnectButton.Content = "Connect"; ConnectionText.Text = "Not connected"; return; }
         OpenPort();
     }
 
@@ -842,6 +850,7 @@ public partial class MainWindow : Window
                 ? Path.Combine(_appDir, "serial.log") : null;
             _ctrl.Open(port, baud, data, stop, dtr, rts);
             _portLost = false;   // fresh connection — re-arm the unplug notice
+            _linkUp = true;      // connection the user expects to stay up until they disconnect
             _t2.Start(); _worktime = 0;
             SetBadge("COM OPEN", true);
             ConnectButton.Content = "Disconnect";
@@ -944,7 +953,7 @@ public partial class MainWindow : Window
         _ctrl.AlarmStop();            // cut the bottom-heater output now (not deferred behind the dialog)
         _flagStop = false;
         _counter7 = 0; _timeAlarmCount = 0; _flagTimeAlarm = false; _criticalShown = false;
-        _zeroSpSeconds = 0; _sawNonZeroSp = false;
+        _spZeroReads = 0; _sawNonZeroSp = false;
         SetTransferButtons(true);     // re-enable Start
         LoadProfileToUi();
         InfoDialog(title, message);
@@ -1199,6 +1208,7 @@ public partial class MainWindow : Window
         TransferBar.Value = 0; TransferBar.Maximum = 27; _post = 0; _xferProfile = 0; _xferStep = 0;
         _compare = compare;
         _transferring = true;
+        _xferVerb = compare ? "Comparing" : read ? "Downloading" : "Uploading";
         StatusText.Text = compare ? "Comparing with controller…" : read ? "Downloading from controller…" : "Uploading to controller…";
         if (all) { if (read) _flall = true; else _flagall = true; }
         else { if (read) _flaSingle = true; else _flagaSingle = true; }
@@ -1252,8 +1262,8 @@ public partial class MainWindow : Window
         else if (_flagad) { _xferStep++; _ctrl.WriteDwell(_xferStep, _steps[_xferStep - 1].Dwell); _post++; TransferBar.Value = ClampBar(_post); if (_xferStep == 8) { _xferStep = 0; _flagad = false; _flagahb = true; } }
         else if (_flagal) { _xferStep++; _ctrl.WriteLevel(_xferStep, _steps[_xferStep - 1].Target); _post++; TransferBar.Value = ClampBar(_post); if (_xferStep == 8) { _xferStep = 0; _flagal = false; _flagad = true; } }
         else if (_flagar) { _xferStep++; _ctrl.WriteRamp(_xferStep, _steps[_xferStep - 1].Ramp); _post++; TransferBar.Value = ClampBar(_post); if (_xferStep == 8) { _xferStep = 0; _flagar = false; _flagal = true; } }
-        else if (_flagall) { ProfileBox.SelectedIndex = _xferProfile; _ctrl.SelectChannel(_profileIndex); _flagar = true; _xferProfile++; _post = 0; if (_xferProfile == 10) { _xferProfile = 0; _flagall = false; } }
-        else if (_flagaSingle) { _ctrl.SelectChannel(_profileIndex); _flagaSingle = false; _flagar = true; }
+        else if (_flagall) { ProfileBox.SelectedIndex = _xferProfile; StatusText.Text = $"{_xferVerb} Profile {_xferProfile}…"; _ctrl.SelectChannel(_profileIndex); _flagar = true; _xferProfile++; _post = 0; if (_xferProfile == 10) { _xferProfile = 0; _flagall = false; } }
+        else if (_flagaSingle) { StatusText.Text = $"{_xferVerb} Profile {ProfileBox.SelectedIndex}…"; _ctrl.SelectChannel(_profileIndex); _flagaSingle = false; _flagar = true; }
 
         // read path — each poll waits for its reply (via _awaiting) before the next is sent
         if (_flahb) { PollAwait("Hb"); _flahb = false; _flaFinishRead = true; }
@@ -1261,8 +1271,8 @@ public partial class MainWindow : Window
         else if (_flad) { _xferStep++; _post++; TransferBar.Value = ClampBar(_post); PollAwait("t" + _xferStep); if (_xferStep == 8) { _flad = false; _flahb = true; _xferStep = 0; _post = 0; TransferBar.Value = 0; } }
         else if (_flal) { _xferStep++; _post++; TransferBar.Value = ClampBar(_post); PollAwait("l" + _xferStep); if (_xferStep == 8) { _flal = false; _flad = true; _xferStep = 0; } }
         else if (_flar) { TransferBar.Maximum = 25; _xferStep++; _post++; TransferBar.Value = ClampBar(_post); PollAwait("r" + _xferStep); if (_xferStep == 8) { _flar = false; _flal = true; _xferStep = 0; } }
-        else if (_flaSingle) { _ctrl.SelectChannel(_profileIndex); _flar = true; _flaSingle = false; }
-        else if (_flall) { ProfileBox.SelectedIndex = _xferProfile; _ctrl.SelectChannel(_profileIndex); _xferStep = 0; _flar = true; _xferProfile++; _post = 0; if (_xferProfile == 10) { _xferProfile = 0; _flall = false; } }
+        else if (_flaSingle) { StatusText.Text = $"{_xferVerb} Profile {ProfileBox.SelectedIndex}…"; _ctrl.SelectChannel(_profileIndex); _flar = true; _flaSingle = false; }
+        else if (_flall) { ProfileBox.SelectedIndex = _xferProfile; StatusText.Text = $"{_xferVerb} Profile {_xferProfile}…"; _ctrl.SelectChannel(_profileIndex); _xferStep = 0; _flar = true; _xferProfile++; _post = 0; if (_xferProfile == 10) { _xferProfile = 0; _flall = false; } }
     }
 
     // =================================================================================
@@ -1356,12 +1366,26 @@ public partial class MainWindow : Window
             _compare = false; _worktime = 0; _errorCounter = 0; _nameError = ""; _criticalShown = false;
         }
 
+        // USB-unplug detection. System.IO.Ports does NOT reliably fault when a USB-serial adapter is
+        // pulled while the link is idle: the blocking read just keeps raising TimeoutException (which the
+        // reader treats as "no data yet"), and with no write in flight nothing else throws — so PortError
+        // never fires. Worse, on unplug SerialPort.IsOpen can flip to false on its own, so every teardown
+        // path gated on _ctrl.IsOpen is skipped and only the status badge changes while the app still looks
+        // connected. Drive the teardown off our own connection intent (_linkUp): the moment the port reports
+        // closed, or drops out of the live device list, run the full connection-lost handling.
+        if (_linkUp && !_portLost && (!_ctrl.IsOpen || PortVanished()))
+        {
+            HandlePortLost(new IOException($"Serial port {_ctrl.PortName} is no longer available (USB adapter removed)."));
+            return;
+        }
+
         if (_ctrl.IsOpen && _counter7 < 5 && _topTemp < EffectiveCrit())
         {
             _worktime++;
             if (_worktime == 10)
             {
                 _worktime = 0;
+                _linkUp = false;
                 _ctrl.Close(); AbortTransfer(); _t2.Stop();
                 SetBadge("COM CLOSED", false); ConnectButton.Content = "Connect"; ConnectionText.Text = "Not connected";
                 InfoDialog("Machine Status", "Communication error or machine not connected.\n\nCheck the settings and re-open the COM port.");
@@ -1397,7 +1421,7 @@ public partial class MainWindow : Window
         // The controller numbers ramp + soak phases (2 per step), so map the phase back to a step 1..N.
         int totalSteps = ActiveStepCount();
         int curStep = _running && totalSteps > 0 ? Math.Min(_segment / 2 + 1, totalSteps) : 0;
-        SegmentText.Text = $"Segment {curStep} / {totalSteps}";
+        SegmentText.Text = $"Segment {curStep} / {totalSteps} (Max 8)";
 
         // Subtle beep each time the segment advances (optional).
         if (!_running) _lastBeepStep = 0;
@@ -1410,21 +1434,16 @@ public partial class MainWindow : Window
             _lastBeepStep = curStep;
         }
 
-        // The set concludes when the controller's Set Point (SV) returns to 0 °C, but the machine keeps
-        // running — so stop it ourselves ~5 s later. Require the Set Point to have been > 0 first, so the
-        // brief 0 at the very start of a run doesn't trip it.
-        if (!_running) { _zeroSpSeconds = 0; _sawNonZeroSp = false; }
-        else
-        {
-            if (_setPoint > 0) _sawNonZeroSp = true;
-            if (_sawNonZeroSp && _setPoint == 0)
-            {
-                _zeroSpSeconds++;
-                if (_zeroSpSeconds >= 5)
-                    FinishCycle("Profile Complete", "The set point returned to 0 °C — the set has concluded and the cycle has been stopped.");
-            }
-            else _zeroSpSeconds = 0;
-        }
+        // The set concludes when the controller's moving Set Point (SV) returns to 0 °C and stays there.
+        // SV is only polled every few seconds, so counting elapsed seconds would let a single transient 0
+        // (the controller can emit one momentarily at a segment boundary) look like a sustained 5 s and end
+        // a still-running profile. Instead require two *consecutive* SV replies of 0 after SV has been > 0
+        // (tracked in OnResponse): a lone blip is cleared by the next non-zero reply, while a finished
+        // profile keeps reading 0. This does not depend on the run-status register #3 — on some controllers
+        // #3 does not return to 0 at program end, so gating on it would leave the cycle running forever.
+        if (!_running) { _spZeroReads = 0; _sawNonZeroSp = false; }
+        else if (_sawNonZeroSp && _spZeroReads >= 2)
+            FinishCycle("Profile Complete", "The set point returned to 0 °C — the set has concluded and the cycle has been stopped.");
 
         if (_ctrl.IsOpen && _worktime < 3)
         {
@@ -1466,7 +1485,14 @@ public partial class MainWindow : Window
                 PowerTopText.Text = $"Top Heater Power {value.Trim()}%";
                 PowerTopBar.Value = Math.Clamp((int)Math.Round((double)Conversion.Val(value)), 0, 100);
                 break;
-            case "SP": _setPoint = (int)Math.Round(dec); break;
+            case "SP":
+                _setPoint = (int)Math.Round(dec);
+                if (_running)
+                {
+                    if (_setPoint > 0) { _sawNonZeroSp = true; _spZeroReads = 0; }   // real reply resets the zero streak
+                    else if (_sawNonZeroSp) _spZeroReads++;                           // count only genuine 0 replies
+                }
+                break;
             case "SE":
                 if (_running)
                 {
@@ -1545,6 +1571,7 @@ public partial class MainWindow : Window
             if (_counter7 == 5)
                 FinishCycle("Profile Complete", "The profile has finished and the cycle has been stopped.");
         }
+        else if (_running && ifRunning != 0) _counter7 = 0;   // require 5 *consecutive* stop reports, so a lone #3=0 glitch mid-run can't end the cycle
         if (ifRunning == 2) ProcessState.Text = "Hold";
         else if (_running) ProcessState.Text = "Running";
         if (ifRunning is 0 or 1 or 2) _worktime = 0;
@@ -1646,7 +1673,7 @@ public partial class MainWindow : Window
 
     private void Screenshot_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new SaveFileDialog { Filter = "PNG image (*.png)|*.png", FileName = $"ACHI-Reflow-{DateTime.Now:yyyyMMdd-HHmmss}.png" };
+        var dlg = new SaveFileDialog { Filter = "PNG image (*.png)|*.png", FileName = $"BGARS-Reflow-{DateTime.Now:yyyyMMdd-HHmmss}.png" };
         if (dlg.ShowDialog() != true) return;
         try { SaveWindowImage(dlg.FileName); StatusText.Text = "Screenshot saved: " + Path.GetFileName(dlg.FileName); }
         catch (Exception ex) { LogError(ex); InfoDialog("Screenshot", "Could not save the screenshot:\n" + ex.Message); }
@@ -1693,7 +1720,7 @@ public partial class MainWindow : Window
             {
                 var path = f;
                 var item = new MenuItem { Header = Path.GetFileNameWithoutExtension(f) };
-                item.Click += (_, _) => OpenWithShell(path);
+                item.Click += (_, _) => OpenManual(path);
                 ManualsMenu.Items.Add(item);
             }
         }
@@ -1708,6 +1735,35 @@ public partial class MainWindow : Window
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
         catch (Exception ex) { LogError(ex); InfoDialog("Manuals", "Could not open:\n" + path + "\n\n" + ex.Message); }
+    }
+
+    /// <summary>Open a manual PDF in the built-in viewer (no external PDF application required).</summary>
+    private void OpenManual(string path)
+    {
+        try { new PdfViewerWindow(path) { Owner = this }.Show(); }
+        catch (Exception ex) { LogError(ex); OpenWithShell(path); }   // fall back to the system viewer
+    }
+
+    /// <summary>Open the PC410 Controller Setup cheat sheet from the manuals folder (Bottom Heater card shortcut).</summary>
+    private void CheatSheet_Click(object sender, RoutedEventArgs e)
+    {
+        var dir = Path.Combine(_appDir, "manuals");
+        string? pdf = null;
+        try
+        {
+            if (Directory.Exists(dir))
+            {
+                var pdfs = Directory.EnumerateFiles(dir, "*.pdf").ToList();
+                pdf = pdfs.FirstOrDefault(f => Path.GetFileName(f).Contains("Controller Setup", StringComparison.OrdinalIgnoreCase))
+                   ?? pdfs.FirstOrDefault(f => Path.GetFileName(f).Contains("Setup", StringComparison.OrdinalIgnoreCase))
+                   ?? pdfs.FirstOrDefault(f => Path.GetFileName(f).Contains("cheat", StringComparison.OrdinalIgnoreCase));
+            }
+        }
+        catch (Exception ex) { LogError(ex); }
+
+        if (pdf != null) OpenManual(pdf);
+        else InfoDialog("Cheat sheet",
+            "The PC410 Controller Setup cheat sheet wasn’t found in the manuals folder.\n\nTry Help ▸ Manuals, or reinstall to restore it.");
     }
 
     private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
@@ -1911,8 +1967,11 @@ public partial class MainWindow : Window
     private void HandlePortLost(Exception ex)
     {
         LogError(ex);
-        if (_portLost || !_ctrl.IsOpen) return;   // already handled, or the user closed it on purpose
+        // Gate on our own connection intent, NOT _ctrl.IsOpen: on an unplug the port can already report
+        // closed, and the old IsOpen guard then suppressed the whole notice (badge flipped but nothing else).
+        if (_portLost || !_linkUp) return;   // already handled, or there was no live connection to lose
         _portLost = true;
+        _linkUp = false;
         try { _ctrl.Close(); } catch { }
         AbortTransfer();
         _t2.Stop();
@@ -1924,6 +1983,25 @@ public partial class MainWindow : Window
         InfoDialog("Connection Lost",
             "The serial connection was lost — the USB cable may have been unplugged.\n\n" +
             "The COM port has been closed. Reconnect the cable, then press Connect to re-open it.");
+    }
+
+    /// <summary>
+    /// True when the connected COM port has disappeared from the system — the definitive sign a USB-serial
+    /// adapter was unplugged. Reads the live port list rather than waiting for a SerialPort exception that,
+    /// for an idle link, may never come. If the list can't be read, returns false so the comms watchdog
+    /// (the ~10 s backstop) still handles a genuinely dead link.
+    /// </summary>
+    private bool PortVanished()
+    {
+        var name = _ctrl.PortName;
+        if (string.IsNullOrEmpty(name)) return false;
+        try
+        {
+            foreach (var p in System.IO.Ports.SerialPort.GetPortNames())
+                if (string.Equals(p, name, StringComparison.OrdinalIgnoreCase)) return false;
+            return true;
+        }
+        catch { return false; }
     }
 
     // ---- helpers ----

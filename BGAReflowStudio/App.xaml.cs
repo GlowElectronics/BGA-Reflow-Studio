@@ -10,7 +10,7 @@ namespace BGAReflowStudio;
 public partial class App : Application
 {
     /// <summary>Displayed product version. Bump only on a requested release.</summary>
-    internal const string AppVersion = "1.1";
+    internal const string AppVersion = "1.2";
 
     private static Mutex? _singleInstance;
 
@@ -71,6 +71,7 @@ public partial class App : Application
             "confirm" => new ConfirmWindow("Unsaved changes", "You have unsaved changes to the current profile. Save them before exiting?", "Save & exit", "Don't save"),
             "removemachine" => new RemoveMachineWindow(new[] { "Xbox One Rig", "Bench Reflow" }),
             "terminal" => MakeTerminalDemo(),
+            "pdfviewer" => MakePdfViewerDemo(),
             "complete" => new ConfirmWindow("Profile Complete", "The profile has finished and the cycle has been stopped.", "OK", showCancel: false),
             "compareok" => new ConfirmWindow("Compare & Start", "All parameters match the controller. Start the process?", "Start"),
             "comparenok" => new ConfirmWindow("Compare & Start",
@@ -105,6 +106,15 @@ public partial class App : Application
             t.Start();
         };
         window.Show();
+    }
+
+    private static PdfViewerWindow MakePdfViewerDemo()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "manuals");
+        var pdf = Directory.Exists(dir)
+            ? Directory.EnumerateFiles(dir, "*.pdf").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).FirstOrDefault()
+            : null;
+        return new PdfViewerWindow(pdf ?? Path.Combine(dir, "missing.pdf")) { Width = 900, Height = 1000 };
     }
 
     private static SerialTerminalWindow MakeTerminalDemo()
